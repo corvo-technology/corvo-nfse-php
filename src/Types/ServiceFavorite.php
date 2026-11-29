@@ -21,6 +21,18 @@ final readonly class ServiceFavorite
         public ?string $municipalityCode,
         public string $serviceCode,
         public string $tenantId,
+        /** `service` or `product`. */
+        public string $kind = 'service',
+        /** Product fields (`kind` `product`): the item code, GTIN, NCM, CEST, CFOP, unit, price, CSOSN and origin. */
+        public ?string $code = null,
+        public ?string $gtin = null,
+        public ?string $ncm = null,
+        public ?string $cest = null,
+        public ?string $cfop = null,
+        public ?string $unit = null,
+        public ?float $unitPrice = null,
+        public ?string $csosn = null,
+        public ?int $origin = null,
     ) {
     }
 
@@ -39,6 +51,16 @@ final readonly class ServiceFavorite
             self::wireStr($data, 'municipalityCode'),
             self::wireStr($data, 'serviceCode') ?? '',
             self::wireStr($data, 'tenantId') ?? '',
+            self::wireStr($data, 'kind') ?? 'service',
+            self::wireStr($data, 'code'),
+            self::wireStr($data, 'gtin'),
+            self::wireStr($data, 'ncm'),
+            self::wireStr($data, 'cest'),
+            self::wireStr($data, 'cfop'),
+            self::wireStr($data, 'unit'),
+            self::wireFloat($data, 'unitPrice'),
+            self::wireStr($data, 'csosn'),
+            self::wireInt($data, 'origin'),
         );
     }
 }

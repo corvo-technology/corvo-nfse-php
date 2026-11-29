@@ -17,6 +17,56 @@ final class IntegrationOperations
     }
 
     /**
+     * GET /v1/integrations/operations — sales of every connection that wait for you to complete them.
+     *
+     * @param string|null $environment `test` or `live`.
+     *
+     * @return Result<mixed> list of `IntegrationOperation` (no pagination).
+     */
+    public function listPending(?string $environment = null, ?int $limit = null): Result
+    {
+        return $this->http->request(
+            'GET',
+            '/integrations/operations',
+            query: ['environment' => $environment, 'limit' => $limit],
+        );
+    }
+
+    /**
+     * GET /v1/integrations/operations/{id} — one sale, with the service its invoice would describe.
+     *
+     * @return Result<mixed> `IntegrationOperationDetail`.
+     */
+    public function get(string $id): Result
+    {
+        return $this->http->request('GET', self::path($id));
+    }
+
+    /**
+     * POST /v1/integrations/operations/{id}/ignore — mark a sale as one that needs no invoice.
+     *
+     * @param string $reason up to 200 characters.
+     *
+     * @return Result<mixed> `IntegrationOperation`.
+     */
+    public function ignore(string $id, string $reason): Result
+    {
+        return $this->http->request('POST', self::path($id) . '/ignore', json: ['reason' => $reason]);
+    }
+
+    /**
+     * POST /v1/integrations/operations/{id}/resolve — complete the customer and/or the service of a sale and issue its invoice.
+     *
+     * @param array{customer?: array<string, mixed>, service?: array{code?: string, description?: string}, sendEmail?: bool} $params
+     *
+     * @return Result<mixed> `{operation, outcome}`; `outcome` is an `IntegrationOperationRetry`.
+     */
+    public function resolve(string $id, array $params = []): Result
+    {
+        return $this->http->request('POST', self::path($id) . '/resolve', json: $params);
+    }
+
+    /**
      * PATCH /v1/integrations/operations/{id}/customer — fill in the customer of an operation waiting for it.
      *
      * @param array{taxId: string, name?: string, email?: string} $params

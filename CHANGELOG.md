@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.4.0
+
+Follows the public API contract 0.4.0 ([openapi.json](https://corvo.tech/openapi.json), 111 operations): the NF-e (model 55) and the NFC-e (model 65) join the NFS-e on `/v1/invoices`. The vendored `spec/openapi.json` is the new contract and the coverage test now checks 111 operations. Nothing breaks: every method of 0.3.0 keeps its signature, and the new parameters are optional and last.
+
+### Final contract
+
+The bundled `spec/openapi.json` is the final 0.4.0 contract. `getByExternalId` on a `409` `EXTERNAL_ID_AMBIGUOUS` now exposes the matches as `error->details`, a list of `{id, type, status, createdAt}`. `calculate` returns the product calculation (`items`, `totals`, `warnings`) as is.
+
+### Added
+
+- NF-e and NFC-e on `invoices`: `validate` (dry-run, optional `includeXml`), `cancelNfe` (cancel with a justification), `correct` (correction letter, NF-e only), `resubmit` (fix a rejected note, `PUT`), `discard`, `sync`, `getByExternalId` (exact match; `404`, or `409` `EXTERNAL_ID_AMBIGUOUS`), `numberGaps`, `createInutilization` (takes an idempotency key) and `listInutilizations`. `create`, `calculate` and `get` take and answer the NF-e/NFC-e shapes by `type`.
+- `companies->getNfeSettings()` (with `check: 'sefaz'`) and `updateNfeSettings()`.
+- `dpsSequence->check()` and `confirm()` (numbering checked with the government).
+- `integrationOperations`: `listPending`, `get`, `ignore` and `resolve`.
+- Types: `Nfe`, `NfeAccepted`, `NfeEvent`, `NfeInutilization`, `NfeNumberGap`, `NfeValidation`, `NfeSettings`, `DpsNumberingCheck`, and `InvoiceDocument::fromArray()` for the `Invoice` or `Nfe` union. Request helpers `NfeItem` (ncm, cfop, csosn, pCredSN, discount, freight, insurance, other), `NfePayment` (tPag, amount, card), `NfeRecipient` (taxId, indIeDest) and `NfeAddress`, each with `toArray()`.
+- `Webhooks::WEBHOOK_EVENTS` has the 42 events of the contract: the `nfe.document.*`, `nfce.document.*`, `*.inutilization.*` and contingency ones.
+
+### Changed (compatible)
+
+- `invoices->list()` takes `type` (`nfse`, `nfe`, `nfce`, `all`) and `origin`; `externalId` filters every type.
+- `invoices->pdf($id, $layout)` takes the NFC-e cupom paper (`80mm` or `a4`).
+- `serviceFavorites->list($companyId, $kind)` and `create()` handle products (`kind: 'product'`); `Types\ServiceFavorite` gained `kind` and the product fields.
+- `schedules->list()` and `listRuns()` take `type` (`nfse` or `nfe`).
+- `webhooks->deliveries->list()` takes `invoiceId`, `documentId`, `eventType` and `status`, after the old parameters.
+
 ## 0.3.0
 
 Follows the public API contract 0.3.0 ([openapi.json](https://corvo.tech/openapi.json), 94 operations). The contract is vendored at `spec/openapi.json` and a test checks that every operation has an SDK method.
