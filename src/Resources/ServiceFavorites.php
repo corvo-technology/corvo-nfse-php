@@ -19,17 +19,21 @@ final class ServiceFavorites
     /**
      * GET /v1/companies/{companyId}/service-favorites — `data` is a plain list (no pagination).
      *
+     * @param string|null $kind `service` (default) or `product` (the items of a NF-e/NFC-e).
+     *
      * @return Result<mixed> list of `ServiceFavorite`.
      */
-    public function list(string $companyId): Result
+    public function list(string $companyId, ?string $kind = null): Result
     {
-        return $this->http->request('GET', self::path($companyId));
+        return $this->http->request('GET', self::path($companyId), query: ['kind' => $kind]);
     }
 
     /**
      * POST /v1/companies/{companyId}/service-favorites
      *
-     * @param array{label: string, description: string, serviceCode: string, municipalityCode?: string|null, amountCents?: int|null} $params
+     * @param array<string, mixed> $params a service: `{label, description, serviceCode, municipalityCode?, amountCents?}`;
+     *        a product: `{kind: "product", description, ncm, unitPrice, code?, gtin?, cest?, cfop?, unit?, csosn?, origin?}`
+     *        (saving the same `description` again updates it; up to 500 per company).
      *
      * @return Result<mixed> `ServiceFavorite`.
      */

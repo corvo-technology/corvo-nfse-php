@@ -8,7 +8,7 @@
 - **Webhook signature check** in constant time.
 - Built on Guzzle 7, `phpstan` clean. Library only, no CLI.
 
-Full API reference: <https://corvo.tech/en/docs>. The machine-readable contract (OpenAPI 0.3.0, 94 operations) is at <https://corvo.tech/openapi.json>; a copy is kept in `spec/openapi.json` and a test checks that every operation has an SDK method. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+Full API reference: <https://corvo.tech/en/docs>. The machine-readable contract (OpenAPI 0.4.0, 111 operations) is at <https://corvo.tech/openapi.json>; a copy is kept in `spec/openapi.json` and a test checks that every operation has an SDK method. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Install
 
@@ -227,6 +227,63 @@ $result = $corvo->invoices->cancel($invoiceId, 'issue_error', 'Wrong amount on t
 
 The description (15 to 255 characters) is required for an authorized or processing invoice and optional for a queued one. Read the invoice again (or listen to the `nfse.invoice.cancelled` and `nfse.invoice.cancellation_rejected` webhooks) to see the outcome: `cancelled`, or back to `authorized` with `lastErrorCode` when the cancellation was rejected.
 
+### NF-e and NFC-e
+
+The NF-e (goods, model 55) and the NFC-e (sale to the consumer, model 65) use the same `invoices` resource: send `type: "nfe"` or `type: "nfce"`. Without `type` the call is an NFS-e. Both are available in the test environment for now (`NFE_PRODUCTION_DISABLED` in production). Corvo does not calculate taxes: you inform CFOP, NCM and CSOSN.
+
+```php
+use CorvoNfse\Types\NfeAddress;
+use CorvoNfse\Types\NfeItem;
+use CorvoNfse\Types\NfePayment;
+use CorvoNfse\Types\NfeRecipient;
+
+// Once per company: series and Simples defaults (see getNfeSettings()->data['missing'] for what is lacking).
+$corvo->companies->updateNfeSettings($companyId, ['defaultCsosn' => '102']);
+
+$body = [
+    'type' => 'nfe', // or 'nfce' (no recipient address needed)
+    'companyId' => $companyId,
+    'externalId' => 'pedido_42',
+    'recipient' => (new NfeRecipient(
+        '52998224725', 'Cliente', 9, // indIeDest: 1 contributor, 2 exempt, 9 non-contributor
+        new NfeAddress('Rua das Flores', '20', 'Centro', '38400000', '3170206', 'Uberlandia', 'MG'),
+    ))->toArray(),
+    'items' => [
+        (new NfeItem('CAM-1', 'Camiseta', '61091000', '5102', 'UN', 2, 49.9, discount: 5.0, freight: 10.0))->toArray(),
+    ],
+    'payments' => [(new NfePayment('01', 94.8))->toArray()],
+];
+
+$estimate = $corvo->invoices->calculate($body);   // taxes and `warnings` ({code, message, step}), nothing is issued
+$check = $corvo->invoices->validate($body);       // dry-run: checks everything, sends and charges nothing
+$issued = $corvo->invoices->create($body, idempotencyKey: 'pedido_42'); // 202 {type, id, status}
+
+$note = $corvo->invoices->get($issued->data['id']);
+$typed = \CorvoNfse\Types\InvoiceDocument::fromArray($note->data); // Invoice (NFS-e) or Nfe, by `type`
+
+// Cancel (justification, 15 to 255 characters). A NFC-e should be cancelled within 30 minutes.
+$corvo->invoices->cancelNfe($issued->data['id'], 'Pedido cancelado pelo cliente antes da entrega');
+
+// Correction letter (CC-e): NF-e only, text fixes only, up to 20 per note.
+$corvo->invoices->correct($issued->data['id'], 'Corrigir o endereco de entrega para Rua das Flores, 20');
+
+// Your own reference, for any type: exact match, 404 when none, 409 EXTERNAL_ID_AMBIGUOUS when more than one.
+$found = $corvo->invoices->getByExternalId('pedido_42');
+
+// A rejected note: fix and send again (same number), or give up.
+$corvo->invoices->resubmit($noteId, $body);
+$corvo->invoices->discard($noteId);
+
+// Skipped numbers and inutilization.
+$gaps = $corvo->invoices->numberGaps('nfe', $companyId);
+$corvo->invoices->createInutilization(
+    ['type' => 'nfe', 'companyId' => $companyId, 'series' => 1, 'start' => 10, 'end' => 12, 'justification' => 'Numeracao pulada por falha do sistema'],
+    idempotencyKey: 'inut-2026-11-001',
+);
+```
+
+`invoices->list(['type' => 'nfe'])` (or `nfce`, `all`) lists them; `externalId` filters every type. Save products with `serviceFavorites->create($companyId, ['kind' => 'product', ...])` and list them with `serviceFavorites->list($companyId, 'product')`. NF-e can be scheduled like an NFS-e (`options.type`); `schedules->list(['type' => 'nfe'])` lists those schedules. The NFC-e prints on 80 mm by default: `invoices->pdf($id, 'a4')` asks for A4. Events are `nfe.document.*`, `nfce.document.*` and `*.inutilization.*` (see `Webhooks::WEBHOOK_EVENTS`).
+
 ### Download the PDF or XML
 
 The invoice must be `authorized` and have its documents ready.
@@ -257,7 +314,7 @@ if (!Webhooks::verifySignature($rawBody, $signature, $webhookSecret)) {
 $event = json_decode($rawBody, true); // deduplicate by $event['id']: the same event can arrive twice
 ```
 
-`Webhooks::WEBHOOK_EVENTS` lists the 12 events you can subscribe to (including `nfse.invoice.taker_rejected`). A webhook belongs to the environment of the key that created it: a `corvo_test_` key cannot reach live webhooks, and URLs that resolve to private networks are refused. The `webhook.test` event is only sent by `webhooks->test()`.
+`Webhooks::WEBHOOK_EVENTS` lists the 42 events you can subscribe to (`nfse.invoice.*`, `nfe.document.*`, `nfce.document.*`, the inutilization and contingency ones). A webhook belongs to the environment of the key that created it: a `corvo_test_` key cannot reach live webhooks, and URLs that resolve to private networks are refused. The `webhook.test` event is only sent by `webhooks->test()`.
 
 ## Errors
 
@@ -280,22 +337,22 @@ Every method returns `CorvoNfse\Result`.
 
 | Resource | Methods |
 | --- | --- |
-| `companies` | `create`, `get`, `update`, `remove`, `list`, `iterate` |
+| `companies` | `create`, `get`, `update`, `remove`, `list`, `iterate`, `getNfeSettings`, `updateNfeSettings` |
 | `certificates` | `upload`, `list`, `remove` |
 | `fiscalProfiles` | `list`, `upsert`, `approve` |
 | `serviceTaxProfiles` | `list`, `create`, `update`, `remove`, `approve` |
-| `dpsSequence` | `get`, `set` |
+| `dpsSequence` | `get`, `set`, `check`, `confirm` |
 | `accountantPackage` | `get`, `update`, `send`, `listSends` |
 | `invoicePackage` | `summary`, `download` |
 | `serviceFavorites` | `list`, `create`, `remove` |
 | `customers` | `search`, `iterate`, `get`, `update`, `remove` |
 | `cnpj` | `lookup` |
-| `invoices` | `create`, `createBatch`, `calculate`, `get`, `list`, `iterate`, `events`, `pdf`, `xml`, `downloadUrl`, `sendEmail`, `cancel`, `substitute`, `overview`, `review` |
+| `invoices` | `create`, `createBatch`, `calculate`, `get`, `list`, `iterate`, `events`, `pdf`, `xml`, `downloadUrl`, `sendEmail`, `cancel`, `substitute`, `overview`, `review`, `getByExternalId`, `validate`, `cancelNfe`, `correct`, `resubmit`, `discard`, `sync`, `numberGaps`, `createInutilization`, `listInutilizations` |
 | `schedules` | `list`, `iterate`, `get`, `update`, `pause`, `resume`, `cancel`, `listRuns` |
 | `imports` | `start`, `list`, `get`, `emit`, `listRows`, `iterateRows`, `updateRow`, `discard`, `downloadTemplate`, `downloadErrors` |
 | `integrations` | `listProviders` |
 | `integrationConnections` | `list`, `create`, `get`, `validate`, `updateCredentials`, `activate`, `pause`, `disconnect`, `listRules`, `replaceRules`, `listEvents`, `listOperations` |
-| `integrationOperations` | `completeCustomer`, `retry` |
+| `integrationOperations` | `listPending`, `get`, `completeCustomer`, `ignore`, `resolve`, `retry` |
 | `fiscalPortal` | `status` |
 | `webhooks` | `list`, `iterate`, `create`, `remove`, `test` |
 | `webhooks->deliveries` | `list`, `iterate`, `stats`, `retry` |
@@ -306,7 +363,7 @@ Every method returns `CorvoNfse\Result`.
 
 Changing plans and the billing portal exist only in the dashboard, so they are not in the SDK.
 
-Readonly wire types live in `CorvoNfse\Types` (`Company`, `Invoice`, `Webhook`, `QuotaStatus`, ...). Resources return the raw decoded payload; call `Type::fromArray($result->data)` for the typed view.
+Readonly wire types live in `CorvoNfse\Types` (`Company`, `Invoice`, `Webhook`, `QuotaStatus`, ...). Resources return the raw decoded payload; call `Type::fromArray($result->data)` for the typed view (`Invoice`, `Nfe`, `NfeEvent`, `NfeSettings`, ...; `InvoiceDocument::fromArray()` picks `Invoice` or `Nfe` by `type`). `NfeItem`, `NfePayment`, `NfeRecipient` and `NfeAddress` build NF-e/NFC-e request parts with `toArray()`.
 
 ## Configuration
 
@@ -343,7 +400,7 @@ The live contract test runs only when `CORVO_API_KEY` and `CORVO_BASE_URL` point
 Packagist reads the git tags, so a release is a tag:
 
 1. Bump `CorvoNfse\Version::VERSION` and add the entry in `CHANGELOG.md`.
-2. `git tag v0.3.0 && git push origin v0.3.0`.
+2. `git tag v0.4.0 && git push origin v0.4.0`.
 3. The `Release` workflow checks that the tag matches `Version::VERSION`, runs PHPStan and the tests, and creates the GitHub release with generated notes (it uses the built-in `GITHUB_TOKEN`; no secret is needed).
 
 One-time setup for Packagist (the repository owner): submit the repository at <https://packagist.org/packages/submit> (package `corvo-technology/corvo-nfse`), then in the repository's Settings > Webhooks add the Packagist webhook (or install the Packagist GitHub app) so every push and tag updates the package by itself. `API_TOKEN` and the webhook secret live on Packagist and GitHub, not in the workflow.

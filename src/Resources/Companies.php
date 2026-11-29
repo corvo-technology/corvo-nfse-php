@@ -85,6 +85,46 @@ final class Companies
     }
 
     /** @return \Closure(mixed): mixed */
+    /**
+     * GET /v1/companies/{id}/nfe-settings — what the company needs to issue NF-e and NFC-e, and what it still lacks.
+     *
+     * @param string|null $check `sefaz` asks the SEFAZ "Consulta Cadastro" now and fills `readiness`;
+     *        without it `readiness` is the last answer kept (or null).
+     *
+     * @return Result<mixed> `NfeSettings`; read it with {@see \CorvoNfse\Types\NfeSettings::fromArray()}.
+     */
+    public function getNfeSettings(string $id, ?string $check = null): Result
+    {
+        return $this->http->request(
+            'GET',
+            '/companies/' . rawurlencode($id) . '/nfe-settings',
+            query: ['check' => $check],
+        );
+    }
+
+    /**
+     * PUT /v1/companies/{id}/nfe-settings — set the series and the Simples tax defaults of the NF-e/NFC-e.
+     *
+     * @param array{
+     *     crt?: int,
+     *     defaultSeries?: int,
+     *     nfceDefaultSeries?: int,
+     *     defaultNatOp?: string,
+     *     defaultCsosn?: string,
+     *     pCredSN?: float|null,
+     *     defaultOrigin?: int,
+     *     defaultPisCst?: string,
+     *     defaultCofinsCst?: string,
+     *     stateRegistration?: string|null
+     * } $params `defaultCsosn` is `102`, `101` (needs `pCredSN`), `400` or `500`.
+     *
+     * @return Result<mixed> `NfeSettings`; `registrationWarning` is set when the SEFAZ will refuse the IE just saved.
+     */
+    public function updateNfeSettings(string $id, array $params): Result
+    {
+        return $this->http->request('PUT', '/companies/' . rawurlencode($id) . '/nfe-settings', json: $params);
+    }
+
     private static function plain(): \Closure
     {
         return static fn (mixed $item): mixed => $item;

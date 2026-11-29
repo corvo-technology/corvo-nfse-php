@@ -58,9 +58,14 @@ final class WebhooksVerifyTest extends TestCase
         self::assertSame($contract, $sdk);
     }
 
-    public function testExportsTwelveWebhookEvents(): void
+    public function testExportsTheNfseNfeAndNfceWebhookEvents(): void
     {
-        self::assertCount(12, Webhooks::WEBHOOK_EVENTS);
+        self::assertCount(42, Webhooks::WEBHOOK_EVENTS);
+        self::assertContains('nfe.document.corrected', Webhooks::WEBHOOK_EVENTS);
+        self::assertContains('nfce.document.authorized', Webhooks::WEBHOOK_EVENTS);
+        self::assertContains('nfe.inutilization.completed', Webhooks::WEBHOOK_EVENTS);
+        self::assertContains('nfce.contingency.deadline_near', Webhooks::WEBHOOK_EVENTS);
+        self::assertContains('nfe.contingency.exited', Webhooks::WEBHOOK_EVENTS);
         self::assertContains('nfse.invoice.taker_rejected', Webhooks::WEBHOOK_EVENTS);
         self::assertContains('nfse.invoice.cancelled', Webhooks::WEBHOOK_EVENTS);
         self::assertContains('nfse.invoice.cancellation_rejected', Webhooks::WEBHOOK_EVENTS);

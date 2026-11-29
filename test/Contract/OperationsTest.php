@@ -13,7 +13,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Contract coverage: `spec/openapi.json` (contract 0.3.0) is the source of truth.
+ * Contract coverage: `spec/openapi.json` (contract 0.4.0) is the source of truth.
  *
  * Every operationId of the contract must have an entry in {@see operations()} (and no entry may
  * be missing from the contract), and every entry is called against a mocked HTTP layer to check
@@ -46,6 +46,7 @@ final class OperationsTest extends TestCase
         'plans_list',
         'invoices_list',
         'invoices_listEvents',
+        'invoices_listInutilizations',
         'schedules_list',
         'schedules_listRuns',
         'webhooks_list',
@@ -71,7 +72,27 @@ final class OperationsTest extends TestCase
     {
         $invoice = ['companyTaxId' => '11222333000181', 'amount' => 10, 'competenceDate' => '2026-11-25', 'service' => ['description' => 'x']];
 
+        $nfe = ['type' => 'nfe', 'companyId' => 'C1', 'items' => [['ncm' => '61091000', 'cfop' => '5102', 'quantity' => 1, 'unitPrice' => 10]], 'payments' => [['tPag' => '01', 'amount' => 10]]];
+        $inutilization = ['type' => 'nfe', 'companyId' => 'C1', 'series' => 1, 'start' => 10, 'end' => 12, 'justification' => 'Numeracao pulada por falha'];
+
         return [
+            'companies_getNfeSettings' => [fn (Client $c) => $c->companies->getNfeSettings('C1'), ['C1'], [], null],
+            'companies_updateNfeSettings' => [fn (Client $c) => $c->companies->updateNfeSettings('C1', ['defaultCsosn' => '101', 'pCredSN' => 1.5]), ['C1'], [], ['defaultCsosn' => '101', 'pCredSN' => 1.5]],
+            'dpsSequence_check' => [fn (Client $c) => $c->dpsSequence->check('C1'), ['C1'], [], null],
+            'dpsSequence_confirm' => [fn (Client $c) => $c->dpsSequence->confirm('C1', 120), ['C1'], [], ['lastNumber' => 120]],
+            'integrationOperations_listPending' => [fn (Client $c) => $c->integrationOperations->listPending('test', 5), [], ['environment' => 'test', 'limit' => '5'], null],
+            'integrationOperations_get' => [fn (Client $c) => $c->integrationOperations->get('O1'), ['O1'], [], null],
+            'integrationOperations_ignore' => [fn (Client $c) => $c->integrationOperations->ignore('O1', 'venda sem nota'), ['O1'], [], ['reason' => 'venda sem nota']],
+            'integrationOperations_resolve' => [fn (Client $c) => $c->integrationOperations->resolve('O1', ['sendEmail' => true]), ['O1'], [], ['sendEmail' => true]],
+            'invoices_getByExternalId' => [fn (Client $c) => $c->invoices->getByExternalId('pedido/1'), ['pedido/1'], [], null],
+            'invoices_listInutilizations' => [fn (Client $c) => $c->invoices->listInutilizations(['type' => 'nfe', 'status' => 'pending', 'limit' => 5]), [], ['type' => 'nfe', 'status' => 'pending', 'limit' => '5'], null],
+            'invoices_createInutilization' => [fn (Client $c) => $c->invoices->createInutilization($inutilization, 'idem-4'), [], [], $inutilization, true],
+            'invoices_numberGaps' => [fn (Client $c) => $c->invoices->numberGaps('nfce', 'C1'), [], ['type' => 'nfce', 'companyId' => 'C1'], null],
+            'invoices_validate' => [fn (Client $c) => $c->invoices->validate($nfe, true), [], ['includeXml' => 'true'], $nfe],
+            'invoices_correct' => [fn (Client $c) => $c->invoices->correct('V1', 'Corrigir o endereco de entrega'), ['V1'], [], ['correction' => 'Corrigir o endereco de entrega']],
+            'invoices_resubmit' => [fn (Client $c) => $c->invoices->resubmit('V1', $nfe), ['V1'], [], $nfe],
+            'invoices_discard' => [fn (Client $c) => $c->invoices->discard('V1'), ['V1'], [], null],
+            'invoices_sync' => [fn (Client $c) => $c->invoices->sync('V1'), ['V1'], [], null],
             'accountantPackage_get' => [fn (Client $c) => $c->accountantPackage->get('C1'), ['C1'], [], null],
             'accountantPackage_update' => [fn (Client $c) => $c->accountantPackage->update('C1', 'contador@example.com'), ['C1'], [], ['accountantEmail' => 'contador@example.com']],
             'accountantPackage_send' => [fn (Client $c) => $c->accountantPackage->send('C1', '2026-10'), ['C1'], [], ['month' => '2026-10']],
@@ -185,12 +206,12 @@ final class OperationsTest extends TestCase
         return $out;
     }
 
-    public function testContractIsVersion030With94Operations(): void
+    public function testContractIsVersion040With111Operations(): void
     {
         $spec = self::spec();
 
-        self::assertSame('0.3.0', $spec['info']['version']);
-        self::assertCount(94, self::contractOperations());
+        self::assertSame('0.4.0', $spec['info']['version']);
+        self::assertCount(111, self::contractOperations());
     }
 
     public function testEveryContractOperationIsImplementedAndNothingElseIsMapped(): void
@@ -252,7 +273,7 @@ final class OperationsTest extends TestCase
         self::assertSame($method, $request->getMethod());
         self::assertSame('/v1' . $expectedPath, $request->getUri()->getPath());
         self::assertSame(MockApi::API_KEY, $request->getHeaderLine('x-api-key'));
-        self::assertStringStartsWith('corvo-nfse-php/0.3.0', $request->getHeaderLine('User-Agent'));
+        self::assertStringStartsWith('corvo-nfse-php/0.4.0', $request->getHeaderLine('User-Agent'));
 
         parse_str($request->getUri()->getQuery(), $actualQuery);
         self::assertEquals($query, $actualQuery);

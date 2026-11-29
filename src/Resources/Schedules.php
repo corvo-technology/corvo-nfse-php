@@ -23,7 +23,7 @@ final class Schedules
     /**
      * GET /v1/schedules
      *
-     * @param array{status?: string, companyId?: string, limit?: int, cursor?: string} $params
+     * @param array{type?: string, status?: string, companyId?: string, limit?: int, cursor?: string} $params `type` is `nfse` (default) or `nfe` (schedules of NF-e).
      *        `status`: `active`, `paused`, `completed` or `cancelled`.
      *
      * @return Result<mixed> array{data: list<mixed>, pagination: array<string, mixed>}
@@ -36,7 +36,7 @@ final class Schedules
     /**
      * Walk every page of GET /v1/schedules.
      *
-     * @param array{status?: string, companyId?: string, limit?: int, cursor?: string} $params
+     * @param array{type?: string, status?: string, companyId?: string, limit?: int, cursor?: string} $params `type` is `nfse` (default) or `nfe` (schedules of NF-e).
      *
      * @throws \CorvoNfse\CorvoApiError on a page failure.
      *
@@ -102,7 +102,7 @@ final class Schedules
     /**
      * GET /v1/schedules/{id}/runs — every attempt to run the schedule, newest first.
      *
-     * @param array{limit?: int, cursor?: string} $params
+     * @param array{type?: string, limit?: int, cursor?: string} $params `type` is `nfse` (default) or `nfe`.
      *
      * @return Result<mixed> array{data: list<mixed>, pagination: array<string, mixed>}
      */
