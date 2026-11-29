@@ -81,7 +81,8 @@ final class Invoices
      * Same body as {@see create()} for an NFS-e. For goods send `{type: "nfe"|"nfce", companyId, items,
      * recipient?}` (each item with `ncm`, `cfop`, `quantity`, `unitPrice`; optional `csosn`/`pCredSN`,
      * `discount`, `freight`, `insurance`, `other`); the answer carries `warnings` as `{code, message, step}`.
-     * A fiscal gap is not an error: the result has
+     * The answer is an NFS-e calculation, or for `nfe`/`nfce` a `ProductCalculation`
+     * (`items`, `totals`, `warnings`); it is returned as is, never forced into the NFS-e shape. A fiscal gap is not an error: the result has
      * `status: "blocked"` with `blocking` and `pendingFields`. Money values are decimal strings.
      *
      * @param array<string, mixed> $params `InvoiceCreateParams` (wire camelCase).
@@ -107,7 +108,8 @@ final class Invoices
      * GET /v1/invoices/external/{externalId} — one invoice by your own reference, of any type.
      *
      * The match is exact. `404` when none has it; `409` `EXTERNAL_ID_AMBIGUOUS` when more than one does
-     * (narrow it down with {@see list()} and `companyId`).
+     * (narrow it down with {@see list()} and `companyId`);
+     * the error `details` is the list of matches, each `{id, type, status, createdAt}`.
      *
      * @return Result<mixed> an `Invoice` or a `Nfe`, by `type`.
      */

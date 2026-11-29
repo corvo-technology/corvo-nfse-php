@@ -4,6 +4,10 @@
 
 Follows the public API contract 0.4.0 ([openapi.json](https://corvo.tech/openapi.json), 111 operations): the NF-e (model 55) and the NFC-e (model 65) join the NFS-e on `/v1/invoices`. The vendored `spec/openapi.json` is the new contract and the coverage test now checks 111 operations. Nothing breaks: every method of 0.3.0 keeps its signature, and the new parameters are optional and last.
 
+### Final contract
+
+The bundled `spec/openapi.json` is the final 0.4.0 contract. `getByExternalId` on a `409` `EXTERNAL_ID_AMBIGUOUS` now exposes the matches as `error->details`, a list of `{id, type, status, createdAt}`. `calculate` returns the product calculation (`items`, `totals`, `warnings`) as is.
+
 ### Added
 
 - NF-e and NFC-e on `invoices`: `validate` (dry-run, optional `includeXml`), `cancelNfe` (cancel with a justification), `correct` (correction letter, NF-e only), `resubmit` (fix a rejected note, `PUT`), `discard`, `sync`, `getByExternalId` (exact match; `404`, or `409` `EXTERNAL_ID_AMBIGUOUS`), `numberGaps`, `createInutilization` (takes an idempotency key) and `listInutilizations`. `create`, `calculate` and `get` take and answer the NF-e/NFC-e shapes by `type`.

@@ -240,7 +240,14 @@ final class ApiV040Test extends TestCase
         [$client] = MockApi::client([
             MockApi::json(['data' => self::nfe('nfce')]),
             MockApi::json(['code' => 'INVOICE_NOT_FOUND', 'message' => 'not found'], 404),
-            MockApi::json(['code' => 'EXTERNAL_ID_AMBIGUOUS', 'message' => 'more than one'], 409),
+            MockApi::json([
+                'code' => 'EXTERNAL_ID_AMBIGUOUS',
+                'message' => 'more than one',
+                'details' => [
+                    ['id' => 'd_1', 'type' => 'nfe', 'status' => 'homologada', 'createdAt' => '2026-11-01T10:00:00.000Z'],
+                    ['id' => 'd_2', 'type' => 'nfse', 'status' => 'authorized', 'createdAt' => '2026-11-02T10:00:00.000Z'],
+                ],
+            ], 409),
         ]);
 
         $found = $client->invoices->getByExternalId('pedido_1');
@@ -254,6 +261,9 @@ final class ApiV040Test extends TestCase
         $ambiguous = $client->invoices->getByExternalId('dup');
         self::assertSame(409, $ambiguous->error?->status);
         self::assertSame('EXTERNAL_ID_AMBIGUOUS', $ambiguous->error->code);
+        self::assertCount(2, $ambiguous->error->details);
+        self::assertSame('d_1', $ambiguous->error->details[0]['id']);
+        self::assertSame('nfse', $ambiguous->error->details[1]['type']);
     }
 
     public function testNumberGapsRejectsAnUnknownType(): void

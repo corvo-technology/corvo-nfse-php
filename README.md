@@ -267,7 +267,8 @@ $corvo->invoices->cancelNfe($issued->data['id'], 'Pedido cancelado pelo cliente 
 // Correction letter (CC-e): NF-e only, text fixes only, up to 20 per note.
 $corvo->invoices->correct($issued->data['id'], 'Corrigir o endereco de entrega para Rua das Flores, 20');
 
-// Your own reference, for any type: exact match, 404 when none, 409 EXTERNAL_ID_AMBIGUOUS when more than one.
+// Your own reference, for any type: exact match, 404 when none, 409 EXTERNAL_ID_AMBIGUOUS when more than one
+// (then `$found->error->details` lists the matches: id, type, status, createdAt).
 $found = $corvo->invoices->getByExternalId('pedido_42');
 
 // A rejected note: fix and send again (same number), or give up.
