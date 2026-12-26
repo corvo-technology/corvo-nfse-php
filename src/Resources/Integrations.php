@@ -22,8 +22,8 @@ final class Integrations
      *
      * @return Result<mixed> list of `IntegrationProvider`.
      */
-    public function listProviders(): Result
+    public function listProviders(?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', '/integrations/providers');
+        return $this->http->request('GET', '/integrations/providers', workspaceId: $workspaceId);
     }
 }

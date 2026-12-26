@@ -21,9 +21,9 @@ final class Settings
      *
      * @return Result<mixed> `Settings`.
      */
-    public function get(): Result
+    public function get(?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', '/settings');
+        return $this->http->request('GET', '/settings', workspaceId: $workspaceId);
     }
 
     /**
@@ -34,8 +34,8 @@ final class Settings
      *
      * @return Result<mixed> `Settings`.
      */
-    public function update(array $params): Result
+    public function update(array $params, ?string $workspaceId = null): Result
     {
-        return $this->http->request('PATCH', '/settings', json: $params);
+        return $this->http->request('PATCH', '/settings', json: $params, workspaceId: $workspaceId);
     }
 }

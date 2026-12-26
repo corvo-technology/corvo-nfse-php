@@ -35,6 +35,7 @@ final class Deliveries
         ?string $documentId = null,
         ?string $eventType = null,
         ?string $status = null,
+        ?string $workspaceId = null,
     ): Result {
         return $this->http->list(
             '/webhooks/deliveries',
@@ -49,6 +50,7 @@ final class Deliveries
                 'status' => $status,
             ],
             self::plain(),
+            workspaceId: $workspaceId,
         );
     }
 
@@ -61,9 +63,9 @@ final class Deliveries
      *
      * @return \Generator<int, mixed>
      */
-    public function iterate(array $params = []): \Generator
+    public function iterate(array $params = [], ?string $workspaceId = null): \Generator
     {
-        return $this->http->iterate('/webhooks/deliveries', $params, self::plain());
+        return $this->http->iterate('/webhooks/deliveries', $params, self::plain(), workspaceId: $workspaceId);
     }
 
     /**
@@ -71,12 +73,13 @@ final class Deliveries
      *
      * @return Result<mixed>
      */
-    public function stats(?int $hours = null, ?string $environment = null): Result
+    public function stats(?int $hours = null, ?string $environment = null, ?string $workspaceId = null): Result
     {
         return $this->http->request(
             'GET',
             '/webhooks/deliveries/stats',
             query: ['hours' => $hours, 'environment' => $environment],
+            workspaceId: $workspaceId,
         );
     }
 
@@ -85,11 +88,12 @@ final class Deliveries
      *
      * @return Result<mixed>
      */
-    public function retry(string $deliveryId): Result
+    public function retry(string $deliveryId, ?string $workspaceId = null): Result
     {
         return $this->http->request(
             'POST',
             '/webhooks/deliveries/' . rawurlencode($deliveryId) . '/retry',
+            workspaceId: $workspaceId,
         );
     }
 

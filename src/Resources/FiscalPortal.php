@@ -21,8 +21,8 @@ final class FiscalPortal
      *
      * @return Result<mixed> `PortalStatus`: `{available, environment, since, retryAt}`.
      */
-    public function status(): Result
+    public function status(?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', '/fiscal-portal/status');
+        return $this->http->request('GET', '/fiscal-portal/status', workspaceId: $workspaceId);
     }
 }

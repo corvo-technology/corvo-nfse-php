@@ -32,9 +32,9 @@ final class Webhooks
      *
      * @return Result<mixed> array{data: list<mixed>, pagination: array<string, mixed>}
      */
-    public function list(array $params = []): Result
+    public function list(array $params = [], ?string $workspaceId = null): Result
     {
-        return $this->http->list('/webhooks', $params, self::plain());
+        return $this->http->list('/webhooks', $params, self::plain(), workspaceId: $workspaceId);
     }
 
     /**
@@ -46,9 +46,9 @@ final class Webhooks
      *
      * @return \Generator<int, mixed>
      */
-    public function iterate(array $params = []): \Generator
+    public function iterate(array $params = [], ?string $workspaceId = null): \Generator
     {
-        return $this->http->iterate('/webhooks', $params, self::plain());
+        return $this->http->iterate('/webhooks', $params, self::plain(), workspaceId: $workspaceId);
     }
 
     /**
@@ -58,9 +58,9 @@ final class Webhooks
      *
      * @return Result<mixed>
      */
-    public function create(array $params): Result
+    public function create(array $params, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', '/webhooks', json: $params);
+        return $this->http->request('POST', '/webhooks', json: $params, workspaceId: $workspaceId);
     }
 
     /**
@@ -68,9 +68,9 @@ final class Webhooks
      *
      * @return Result<mixed>
      */
-    public function remove(string $id): Result
+    public function remove(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('DELETE', '/webhooks/' . rawurlencode($id));
+        return $this->http->request('DELETE', '/webhooks/' . rawurlencode($id), workspaceId: $workspaceId);
     }
 
     /**
@@ -78,9 +78,9 @@ final class Webhooks
      *
      * @return Result<mixed>
      */
-    public function test(string $id): Result
+    public function test(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', '/webhooks/' . rawurlencode($id) . '/test');
+        return $this->http->request('POST', '/webhooks/' . rawurlencode($id) . '/test', workspaceId: $workspaceId);
     }
 
     /** @return \Closure(mixed): mixed */

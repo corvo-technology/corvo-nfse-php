@@ -22,9 +22,9 @@ final class Credits
      * @return Result<mixed> `CreditBalance`: `balance` (plan notes left plus loose notes),
      *         `planRemaining`, `avulsoBalance` and `hardLimit`.
      */
-    public function balance(): Result
+    public function balance(?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', '/credits');
+        return $this->http->request('GET', '/credits', workspaceId: $workspaceId);
     }
 
     /**
@@ -32,9 +32,9 @@ final class Credits
      *
      * @return Result<mixed> array{data: list<mixed>, pagination: array<string, mixed>}
      */
-    public function plans(?int $limit = null, ?string $cursor = null): Result
+    public function plans(?int $limit = null, ?string $cursor = null, ?string $workspaceId = null): Result
     {
-        return $this->http->list('/credits/plans', ['limit' => $limit, 'cursor' => $cursor], self::plain());
+        return $this->http->list('/credits/plans', ['limit' => $limit, 'cursor' => $cursor], self::plain(), workspaceId: $workspaceId);
     }
 
     /**
@@ -42,9 +42,9 @@ final class Credits
      *
      * @return Result<mixed> array{data: list<mixed>, pagination: array<string, mixed>}
      */
-    public function history(?int $limit = null, ?string $cursor = null): Result
+    public function history(?int $limit = null, ?string $cursor = null, ?string $workspaceId = null): Result
     {
-        return $this->http->list('/credits/history', ['limit' => $limit, 'cursor' => $cursor], self::plain());
+        return $this->http->list('/credits/history', ['limit' => $limit, 'cursor' => $cursor], self::plain(), workspaceId: $workspaceId);
     }
 
     /**
@@ -56,9 +56,9 @@ final class Credits
      *
      * @return \Generator<int, mixed>
      */
-    public function iterateHistory(array $params = []): \Generator
+    public function iterateHistory(array $params = [], ?string $workspaceId = null): \Generator
     {
-        return $this->http->iterate('/credits/history', $params, self::plain());
+        return $this->http->iterate('/credits/history', $params, self::plain(), workspaceId: $workspaceId);
     }
 
     /**
@@ -67,9 +67,9 @@ final class Credits
      *
      * @return Result<mixed> `PurchasePreview`: `{units, unitPriceCents, totalCents}`.
      */
-    public function previewPurchase(int $units): Result
+    public function previewPurchase(int $units, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', '/credits/purchase/preview', query: ['units' => $units]);
+        return $this->http->request('GET', '/credits/purchase/preview', query: ['units' => $units], workspaceId: $workspaceId);
     }
 
     /** @return \Closure(mixed): mixed */

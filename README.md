@@ -8,7 +8,7 @@
 - **Webhook signature check** in constant time.
 - Built on Guzzle 7, `phpstan` clean. Library only, no CLI.
 
-Full API reference: <https://corvo.tech/en/docs>. The machine-readable contract (OpenAPI 0.6.0, 123 operations) is at <https://corvo.tech/openapi.json>; a copy is kept in `spec/openapi.json` and a test checks that every operation has an SDK method. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+Full API reference: <https://corvo.tech/en/docs>. The machine-readable contract (OpenAPI 0.7.0, 128 operations) is at <https://corvo.tech/openapi.json>; a copy is kept in `spec/openapi.json` and a test checks that every operation has an SDK method. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Install
 
@@ -192,6 +192,35 @@ $corvo->imports->emit($import->data['id'], sendEmail: true);           // $corvo
 `credits->balance()` answers `balance` (plan notes left plus loose notes), `planRemaining`, `avulsoBalance` and `hardLimit`. Plan slugs are `free`, `solo`, `equipe`, `empresa` and `escala` (`self-hosted` on a self-hosted instance): treat them as open strings. Extra notes cost R$ 0,99; `credits->previewPurchase(10)` prices a purchase (buying is done in the dashboard).
 
 To declare a deduction from the ISS base, send `'deduction'` (greater than 0 and less than `amount` minus `discount`). The invoice is still issued for the full `amount`, and you are responsible for the declared value.
+
+### Workspaces: one for each of your clients
+
+A workspace keeps a client's companies, invoices and webhooks apart from the others, all using your plan. It needs a `full_access` key and an active paid plan (with a test key too). Create it, store its `id`, and pass it as `workspaceId`:
+
+```php
+// 1. Once per client. Repeating the same externalId answers the workspace that already exists.
+$created = $corvo->workspaces->create(['name' => 'Cliente Exemplo', 'externalId' => 'cliente-42', 'monthlyLimit' => 50]);
+if ($created->error !== null) {
+    throw $created->error; // for example ERROR_WORKSPACE_PLAN_REQUIRED
+}
+$workspaceId = $created->data['id']; // store it with your client; no API key is created
+
+// 2. Issue for that client (its company must be registered in the same workspace).
+$client = $corvo->withWorkspace($workspaceId); // every call of $client acts in the workspace
+$client->companies->create($companyData);      // $companyData: as in "Register a company"
+$client->invoices->create($invoiceData, 'pedido-1001');
+
+// Or name the workspace in one call; it wins over the client's.
+$corvo->invoices->create($invoiceData, 'pedido-1002', workspaceId: $workspaceId);
+
+// 3. Notes used in the billing period, by the plan and by each workspace.
+$usage = $corvo->workspaces->usage();
+
+// Change the limit: leave the key out to keep it, send null to remove it.
+$corvo->workspaces->update($workspaceId, ['monthlyLimit' => null]);
+```
+
+You can also set it on the client: `new Client(['api_key' => '...', 'workspace_id' => $workspaceId])`. Without it, the workspace of the key is used. `workspaces`, `plans` and `health` never send it. Asking for something that belongs to another workspace answers `404`. An empty or blank string, in the option, in `withWorkspace()` or in `workspaceId`, throws `InvalidArgumentException` before any request, so a missing id in your database never falls back to your own workspace. `withWorkspace()` does not accept `null`: to go back to the workspace of the key, use `$corvo->withoutWorkspace()`. A per-call `workspaceId: null` means "use the client's". Webhook events carry `workspaceId` (`Types\WebhookEvent`).
 
 ### Issue up to 50 invoices at once
 
@@ -426,6 +455,7 @@ Every method returns `CorvoNfse\Result`.
 | `fiscalPortal` | `status` |
 | `webhooks` | `list`, `iterate`, `create`, `remove`, `test` |
 | `webhooks->deliveries` | `list`, `iterate`, `stats`, `retry` |
+| `workspaces` | `create`, `list`, `iterate`, `get`, `update`, `usage` |
 | `credits` | `balance`, `plans`, `history`, `iterateHistory`, `previewPurchase` |
 | `billing` | `plan`, `usage` |
 | `plans` | `list`, `get`, `quote` (public price catalog) |
@@ -445,12 +475,13 @@ Readonly wire types live in `CorvoNfse\Types` (`Company`, `Invoice`, `Webhook`, 
 | `timeout` | `float` | `30.0` | Seconds |
 | `allow_insecure_http` | `bool` | `false` | `http://` is only accepted for loopback and private hosts unless enabled |
 | `http_client` | `GuzzleHttp\ClientInterface` | built-in Guzzle client | Bring your own handler stack or mock |
+| `workspace_id` | `string` | none | Default `Corvo-Workspace` (`workspaceId` is accepted too). See [Workspaces](#workspaces-one-for-each-of-your-clients) |
 
 ## Behavior
 
 - **Auth.** Every request sends `X-API-Key`. Keys are `corvo_test_...` or `corvo_live_...` and belong to one account and environment; the key decides the environment.
 - **Responses.** Single resources and list items come back as the API's `data`; lists add `pagination`.
-- **Idempotency.** `invoices->create`, `invoices->sendEmail` and `invoices->substitute` accept an idempotency key (`Idempotency-Key` header). The batch takes an `idempotencyKey` per item.
+- **Idempotency.** `invoices->create`, `invoices->sendEmail`, `invoices->substitute`, `invoices->createInutilization` and `workspaces->create` accept an idempotency key (`Idempotency-Key` header). The batch takes an `idempotencyKey` per item.
 - **User-Agent.** Every request sends `corvo-nfse-php/<version>`.
 
 ## Development
@@ -470,7 +501,7 @@ The live contract test runs only when `CORVO_API_KEY` and `CORVO_BASE_URL` point
 Packagist reads the git tags, so a release is a tag:
 
 1. Bump `CorvoNfse\Version::VERSION` and add the entry in `CHANGELOG.md`.
-2. `git tag v0.6.0 && git push origin v0.6.0`.
+2. `git tag v0.7.0 && git push origin v0.7.0`.
 3. The `Release` workflow checks that the tag matches `Version::VERSION`, runs PHPStan and the tests, and creates the GitHub release with generated notes (it uses the built-in `GITHUB_TOKEN`; no secret is needed).
 
 One-time setup for Packagist (the repository owner): submit the repository at <https://packagist.org/packages/submit> (package `corvo-technology/corvo-nfse`), then in the repository's Settings > Webhooks add the Packagist webhook (or install the Packagist GitHub app) so every push and tag updates the package by itself. `API_TOKEN` and the webhook secret live on Packagist and GitHub, not in the workflow.

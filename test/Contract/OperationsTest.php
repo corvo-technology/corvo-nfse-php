@@ -14,12 +14,13 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Contract coverage: `spec/openapi.json` (contract 0.6.0) is the source of truth.
+ * Contract coverage: `spec/openapi.json` (contract 0.7.0) is the source of truth.
  *
  * Every operationId of the contract must have an entry in {@see operations()} (and no entry may
  * be missing from the contract), and every entry is called against a mocked HTTP layer to check
  * that the SDK sends the HTTP method and path the contract declares, the query string, the body,
- * the `x-api-key` header and (when the contract lists it) `Idempotency-Key`.
+ * the `x-api-key` header and (when the contract lists it) `Idempotency-Key`. `Corvo-Workspace` is checked
+ * for every operation too: sent (from the client or from the call) exactly when the contract lists it.
  *
  * When the API changes: replace `spec/openapi.json`, run the tests, and add the new operations.
  */
@@ -53,6 +54,7 @@ final class OperationsTest extends TestCase
         'schedules_listRuns',
         'webhooks_list',
         'webhookDeliveries_list',
+        'workspaces_list',
     ];
 
     /** @return array<string, mixed> */
@@ -68,7 +70,7 @@ final class OperationsTest extends TestCase
      * operationId => [call, path parameter values in order, expected query, expected JSON body
      * (null: no body), sends Idempotency-Key].
      *
-     * @return array<string, array{0: callable(Client): mixed, 1: list<string>, 2: array<string, string>, 3: array<mixed>|null, 4?: bool}>
+     * @return array<string, array{0: callable(Client, ?string=): mixed, 1: list<string>, 2: array<string, string>, 3: array<mixed>|null, 4?: bool}>
      */
     private static function operations(): array
     {
@@ -79,130 +81,137 @@ final class OperationsTest extends TestCase
 
         $marketplace = ['name' => 'Loja Exemplo', 'cnpj' => '11222333000181', 'storeId' => 'minha-loja'];
 
+        $workspace = ['name' => 'Cliente Exemplo', 'externalId' => 'cli-1', 'monthlyLimit' => 50];
+
         return [
-            'certificates_listOffice' => [fn (Client $c) => $c->certificates->listOffice(5, 'cur'), [], ['limit' => '5', 'cursor' => 'cur'], null],
-            'certificates_uploadOffice' => [fn (Client $c) => $c->certificates->uploadOffice('bytes', 'pw'), [], [], null],
-            'certificates_replaceOffice' => [fn (Client $c) => $c->certificates->replaceOffice('K1', 'bytes', 'pw'), ['K1'], [], null],
-            'certificates_removeOffice' => [fn (Client $c) => $c->certificates->removeOffice('K1'), ['K1'], [], null],
-            'companies_createBatch' => [fn (Client $c) => $c->companies->createBatch([['cnpj' => '11222333000181']], 'K1'), [], [], ['items' => [['cnpj' => '11222333000181']], 'certificateId' => 'K1']],
-            'meiLimit_get' => [fn (Client $c) => $c->meiLimit->get('C1', 2026), ['C1'], ['year' => '2026'], null],
-            'meiLimit_setManualRevenue' => [fn (Client $c) => $c->meiLimit->setManualRevenue('C1', 2026, 12500.5), ['C1'], [], ['year' => 2026, 'amount' => 12500.5]],
-            'nfeMarketplaces_list' => [fn (Client $c) => $c->nfeMarketplaces->list('C1'), ['C1'], [], null],
-            'nfeMarketplaces_save' => [fn (Client $c) => $c->nfeMarketplaces->save('C1', $marketplace), ['C1'], [], $marketplace],
-            'nfeMarketplaces_delete' => [fn (Client $c) => $c->nfeMarketplaces->remove('C1', 'M1'), ['C1', 'M1'], [], null],
-            'settings_get' => [fn (Client $c) => $c->settings->get(), [], [], null],
-            'settings_update' => [fn (Client $c) => $c->settings->update(['proxyMode' => true, 'defaultDpsSeries' => null]), [], [], ['proxyMode' => true, 'defaultDpsSeries' => null]],
-            'companies_getNfeSettings' => [fn (Client $c) => $c->companies->getNfeSettings('C1', 'sefaz'), ['C1'], ['check' => 'sefaz'], null],
-            'companies_updateNfeSettings' => [fn (Client $c) => $c->companies->updateNfeSettings('C1', ['defaultCsosn' => '101', 'pCredSN' => 1.5]), ['C1'], [], ['defaultCsosn' => '101', 'pCredSN' => 1.5]],
-            'dpsSequence_check' => [fn (Client $c) => $c->dpsSequence->check('C1'), ['C1'], [], null],
-            'dpsSequence_confirm' => [fn (Client $c) => $c->dpsSequence->confirm('C1', 120), ['C1'], [], ['lastNumber' => 120]],
-            'integrationOperations_listPending' => [fn (Client $c) => $c->integrationOperations->listPending('test', 5), [], ['environment' => 'test', 'limit' => '5'], null],
-            'integrationOperations_get' => [fn (Client $c) => $c->integrationOperations->get('O1'), ['O1'], [], null],
-            'integrationOperations_ignore' => [fn (Client $c) => $c->integrationOperations->ignore('O1', 'venda sem nota'), ['O1'], [], ['reason' => 'venda sem nota']],
-            'integrationOperations_resolve' => [fn (Client $c) => $c->integrationOperations->resolve('O1', ['sendEmail' => true]), ['O1'], [], ['sendEmail' => true]],
-            'invoices_getByExternalId' => [fn (Client $c) => $c->invoices->getByExternalId('pedido/1'), ['pedido/1'], [], null],
-            'invoices_listInutilizations' => [fn (Client $c) => $c->invoices->listInutilizations(['type' => 'nfe', 'companyId' => 'C1', 'status' => 'pending', 'limit' => 5, 'cursor' => 'cur']), [], ['type' => 'nfe', 'companyId' => 'C1', 'status' => 'pending', 'limit' => '5', 'cursor' => 'cur'], null],
-            'invoices_createInutilization' => [fn (Client $c) => $c->invoices->createInutilization($inutilization, 'idem-4'), [], [], $inutilization, true],
-            'invoices_numberGaps' => [fn (Client $c) => $c->invoices->numberGaps('nfce', 'C1'), [], ['type' => 'nfce', 'companyId' => 'C1'], null],
-            'invoices_validate' => [fn (Client $c) => $c->invoices->validate($nfe, true), [], ['includeXml' => 'true'], $nfe],
-            'invoices_correct' => [fn (Client $c) => $c->invoices->correct('V1', 'Corrigir o endereco de entrega'), ['V1'], [], ['correction' => 'Corrigir o endereco de entrega']],
-            'invoices_resubmit' => [fn (Client $c) => $c->invoices->resubmit('V1', $nfe), ['V1'], [], $nfe],
-            'invoices_discard' => [fn (Client $c) => $c->invoices->discard('V1'), ['V1'], [], null],
-            'invoices_sync' => [fn (Client $c) => $c->invoices->sync('V1'), ['V1'], [], null],
-            'accountantPackage_get' => [fn (Client $c) => $c->accountantPackage->get('C1'), ['C1'], [], null],
-            'accountantPackage_update' => [fn (Client $c) => $c->accountantPackage->update('C1', 'contador@example.com'), ['C1'], [], ['accountantEmail' => 'contador@example.com']],
-            'accountantPackage_send' => [fn (Client $c) => $c->accountantPackage->send('C1', '2026-10'), ['C1'], [], ['month' => '2026-10']],
-            'accountantPackage_listSends' => [fn (Client $c) => $c->accountantPackage->listSends('C1'), ['C1'], [], null],
-            'billing_getPlan' => [fn (Client $c) => $c->billing->plan(), [], [], null],
-            'billing_getUsage' => [fn (Client $c) => $c->billing->usage(), [], [], null],
-            'certificates_list' => [fn (Client $c) => $c->certificates->list('C1', 5, 'cur'), ['C1'], ['limit' => '5', 'cursor' => 'cur'], null],
-            'certificates_revoke' => [fn (Client $c) => $c->certificates->remove('C1', 'K1'), ['C1', 'K1'], [], null],
-            'certificates_upload' => [fn (Client $c) => $c->certificates->upload('C1', 'bytes', 'pw'), ['C1'], [], null],
-            'cnpj_lookup' => [fn (Client $c) => $c->cnpj->lookup('11222333000181'), ['11222333000181'], [], null],
-            'companies_create' => [fn (Client $c) => $c->companies->create(['legalName' => 'X']), [], [], ['legalName' => 'X']],
-            'companies_delete' => [fn (Client $c) => $c->companies->remove('C1'), ['C1'], [], null],
-            'companies_get' => [fn (Client $c) => $c->companies->get('C1'), ['C1'], [], null],
-            'companies_list' => [fn (Client $c) => $c->companies->list(5, 'cur', 'problem'), [], ['limit' => '5', 'cursor' => 'cur', 'proxyStatus' => 'problem'], null],
-            'companies_update' => [fn (Client $c) => $c->companies->update('C1', ['tradeName' => 'Y']), ['C1'], [], ['tradeName' => 'Y']],
-            'credits_getBalance' => [fn (Client $c) => $c->credits->balance(), [], [], null],
-            'credits_listHistory' => [fn (Client $c) => $c->credits->history(5, 'cur'), [], ['limit' => '5', 'cursor' => 'cur'], null],
-            'credits_listPlans' => [fn (Client $c) => $c->credits->plans(5, 'cur'), [], ['limit' => '5', 'cursor' => 'cur'], null],
-            'credits_previewPurchase' => [fn (Client $c) => $c->credits->previewPurchase(10), [], ['units' => '10'], null],
-            'customers_delete' => [fn (Client $c) => $c->customers->remove('52998224725'), ['52998224725'], [], null],
-            'customers_get' => [fn (Client $c) => $c->customers->get('52998224725'), ['52998224725'], [], null],
-            'customers_search' => [fn (Client $c) => $c->customers->search(['search' => 'ana', 'limit' => 5, 'cursor' => '20']), [], ['search' => 'ana', 'limit' => '5', 'cursor' => '20'], null],
-            'customers_update' => [fn (Client $c) => $c->customers->update('52998224725', ['name' => 'Ana']), ['52998224725'], [], ['name' => 'Ana']],
-            'dpsSequence_get' => [fn (Client $c) => $c->dpsSequence->get('C1'), ['C1'], [], null],
-            'dpsSequence_set' => [fn (Client $c) => $c->dpsSequence->set('C1', 120), ['C1'], [], ['lastNumber' => 120]],
-            'fiscalPortal_status' => [fn (Client $c) => $c->fiscalPortal->status(), [], [], null],
-            'fiscalProfiles_approve' => [fn (Client $c) => $c->fiscalProfiles->approve('C1', 'P1'), ['C1', 'P1'], [], null],
-            'fiscalProfiles_list' => [fn (Client $c) => $c->fiscalProfiles->list('C1'), ['C1'], [], null],
-            'fiscalProfiles_upsert' => [fn (Client $c) => $c->fiscalProfiles->upsert('C1', ['taxRegime' => 'MEI']), ['C1'], [], ['taxRegime' => 'MEI']],
+            'workspaces_create' => [fn (Client $c) => $c->workspaces->create($workspace, 'idem-5'), [], [], $workspace, true],
+            'workspaces_list' => [fn (Client $c) => $c->workspaces->list(['externalId' => 'cli-1', 'limit' => 5, 'cursor' => 'cur']), [], ['externalId' => 'cli-1', 'limit' => '5', 'cursor' => 'cur'], null],
+            'workspaces_get' => [fn (Client $c) => $c->workspaces->get('S1'), ['S1'], [], null],
+            'workspaces_update' => [fn (Client $c) => $c->workspaces->update('S1', ['monthlyLimit' => null]), ['S1'], [], ['monthlyLimit' => null]],
+            'workspaces_usage' => [fn (Client $c) => $c->workspaces->usage(), [], [], null],
+            'certificates_listOffice' => [fn (Client $c, ?string $w = null) => $c->certificates->listOffice(5, 'cur', workspaceId: $w), [], ['limit' => '5', 'cursor' => 'cur'], null],
+            'certificates_uploadOffice' => [fn (Client $c, ?string $w = null) => $c->certificates->uploadOffice('bytes', 'pw', workspaceId: $w), [], [], null],
+            'certificates_replaceOffice' => [fn (Client $c, ?string $w = null) => $c->certificates->replaceOffice('K1', 'bytes', 'pw', workspaceId: $w), ['K1'], [], null],
+            'certificates_removeOffice' => [fn (Client $c, ?string $w = null) => $c->certificates->removeOffice('K1', workspaceId: $w), ['K1'], [], null],
+            'companies_createBatch' => [fn (Client $c, ?string $w = null) => $c->companies->createBatch([['cnpj' => '11222333000181']], 'K1', workspaceId: $w), [], [], ['items' => [['cnpj' => '11222333000181']], 'certificateId' => 'K1']],
+            'meiLimit_get' => [fn (Client $c, ?string $w = null) => $c->meiLimit->get('C1', 2026, workspaceId: $w), ['C1'], ['year' => '2026'], null],
+            'meiLimit_setManualRevenue' => [fn (Client $c, ?string $w = null) => $c->meiLimit->setManualRevenue('C1', 2026, 12500.5, workspaceId: $w), ['C1'], [], ['year' => 2026, 'amount' => 12500.5]],
+            'nfeMarketplaces_list' => [fn (Client $c, ?string $w = null) => $c->nfeMarketplaces->list('C1', workspaceId: $w), ['C1'], [], null],
+            'nfeMarketplaces_save' => [fn (Client $c, ?string $w = null) => $c->nfeMarketplaces->save('C1', $marketplace, workspaceId: $w), ['C1'], [], $marketplace],
+            'nfeMarketplaces_delete' => [fn (Client $c, ?string $w = null) => $c->nfeMarketplaces->remove('C1', 'M1', workspaceId: $w), ['C1', 'M1'], [], null],
+            'settings_get' => [fn (Client $c, ?string $w = null) => $c->settings->get(workspaceId: $w), [], [], null],
+            'settings_update' => [fn (Client $c, ?string $w = null) => $c->settings->update(['proxyMode' => true, 'defaultDpsSeries' => null], workspaceId: $w), [], [], ['proxyMode' => true, 'defaultDpsSeries' => null]],
+            'companies_getNfeSettings' => [fn (Client $c, ?string $w = null) => $c->companies->getNfeSettings('C1', 'sefaz', workspaceId: $w), ['C1'], ['check' => 'sefaz'], null],
+            'companies_updateNfeSettings' => [fn (Client $c, ?string $w = null) => $c->companies->updateNfeSettings('C1', ['defaultCsosn' => '101', 'pCredSN' => 1.5], workspaceId: $w), ['C1'], [], ['defaultCsosn' => '101', 'pCredSN' => 1.5]],
+            'dpsSequence_check' => [fn (Client $c, ?string $w = null) => $c->dpsSequence->check('C1', workspaceId: $w), ['C1'], [], null],
+            'dpsSequence_confirm' => [fn (Client $c, ?string $w = null) => $c->dpsSequence->confirm('C1', 120, workspaceId: $w), ['C1'], [], ['lastNumber' => 120]],
+            'integrationOperations_listPending' => [fn (Client $c, ?string $w = null) => $c->integrationOperations->listPending('test', 5, workspaceId: $w), [], ['environment' => 'test', 'limit' => '5'], null],
+            'integrationOperations_get' => [fn (Client $c, ?string $w = null) => $c->integrationOperations->get('O1', workspaceId: $w), ['O1'], [], null],
+            'integrationOperations_ignore' => [fn (Client $c, ?string $w = null) => $c->integrationOperations->ignore('O1', 'venda sem nota', workspaceId: $w), ['O1'], [], ['reason' => 'venda sem nota']],
+            'integrationOperations_resolve' => [fn (Client $c, ?string $w = null) => $c->integrationOperations->resolve('O1', ['sendEmail' => true], workspaceId: $w), ['O1'], [], ['sendEmail' => true]],
+            'invoices_getByExternalId' => [fn (Client $c, ?string $w = null) => $c->invoices->getByExternalId('pedido/1', workspaceId: $w), ['pedido/1'], [], null],
+            'invoices_listInutilizations' => [fn (Client $c, ?string $w = null) => $c->invoices->listInutilizations(['type' => 'nfe', 'companyId' => 'C1', 'status' => 'pending', 'limit' => 5, 'cursor' => 'cur'], workspaceId: $w), [], ['type' => 'nfe', 'companyId' => 'C1', 'status' => 'pending', 'limit' => '5', 'cursor' => 'cur'], null],
+            'invoices_createInutilization' => [fn (Client $c, ?string $w = null) => $c->invoices->createInutilization($inutilization, 'idem-4', workspaceId: $w), [], [], $inutilization, true],
+            'invoices_numberGaps' => [fn (Client $c, ?string $w = null) => $c->invoices->numberGaps('nfce', 'C1', workspaceId: $w), [], ['type' => 'nfce', 'companyId' => 'C1'], null],
+            'invoices_validate' => [fn (Client $c, ?string $w = null) => $c->invoices->validate($nfe, true, workspaceId: $w), [], ['includeXml' => 'true'], $nfe],
+            'invoices_correct' => [fn (Client $c, ?string $w = null) => $c->invoices->correct('V1', 'Corrigir o endereco de entrega', workspaceId: $w), ['V1'], [], ['correction' => 'Corrigir o endereco de entrega']],
+            'invoices_resubmit' => [fn (Client $c, ?string $w = null) => $c->invoices->resubmit('V1', $nfe, workspaceId: $w), ['V1'], [], $nfe],
+            'invoices_discard' => [fn (Client $c, ?string $w = null) => $c->invoices->discard('V1', workspaceId: $w), ['V1'], [], null],
+            'invoices_sync' => [fn (Client $c, ?string $w = null) => $c->invoices->sync('V1', workspaceId: $w), ['V1'], [], null],
+            'accountantPackage_get' => [fn (Client $c, ?string $w = null) => $c->accountantPackage->get('C1', workspaceId: $w), ['C1'], [], null],
+            'accountantPackage_update' => [fn (Client $c, ?string $w = null) => $c->accountantPackage->update('C1', 'contador@example.com', workspaceId: $w), ['C1'], [], ['accountantEmail' => 'contador@example.com']],
+            'accountantPackage_send' => [fn (Client $c, ?string $w = null) => $c->accountantPackage->send('C1', '2026-10', workspaceId: $w), ['C1'], [], ['month' => '2026-10']],
+            'accountantPackage_listSends' => [fn (Client $c, ?string $w = null) => $c->accountantPackage->listSends('C1', workspaceId: $w), ['C1'], [], null],
+            'billing_getPlan' => [fn (Client $c, ?string $w = null) => $c->billing->plan(workspaceId: $w), [], [], null],
+            'billing_getUsage' => [fn (Client $c, ?string $w = null) => $c->billing->usage(workspaceId: $w), [], [], null],
+            'certificates_list' => [fn (Client $c, ?string $w = null) => $c->certificates->list('C1', 5, 'cur', workspaceId: $w), ['C1'], ['limit' => '5', 'cursor' => 'cur'], null],
+            'certificates_revoke' => [fn (Client $c, ?string $w = null) => $c->certificates->remove('C1', 'K1', workspaceId: $w), ['C1', 'K1'], [], null],
+            'certificates_upload' => [fn (Client $c, ?string $w = null) => $c->certificates->upload('C1', 'bytes', 'pw', workspaceId: $w), ['C1'], [], null],
+            'cnpj_lookup' => [fn (Client $c, ?string $w = null) => $c->cnpj->lookup('11222333000181', workspaceId: $w), ['11222333000181'], [], null],
+            'companies_create' => [fn (Client $c, ?string $w = null) => $c->companies->create(['legalName' => 'X'], workspaceId: $w), [], [], ['legalName' => 'X']],
+            'companies_delete' => [fn (Client $c, ?string $w = null) => $c->companies->remove('C1', workspaceId: $w), ['C1'], [], null],
+            'companies_get' => [fn (Client $c, ?string $w = null) => $c->companies->get('C1', workspaceId: $w), ['C1'], [], null],
+            'companies_list' => [fn (Client $c, ?string $w = null) => $c->companies->list(5, 'cur', 'problem', workspaceId: $w), [], ['limit' => '5', 'cursor' => 'cur', 'proxyStatus' => 'problem'], null],
+            'companies_update' => [fn (Client $c, ?string $w = null) => $c->companies->update('C1', ['tradeName' => 'Y'], workspaceId: $w), ['C1'], [], ['tradeName' => 'Y']],
+            'credits_getBalance' => [fn (Client $c, ?string $w = null) => $c->credits->balance(workspaceId: $w), [], [], null],
+            'credits_listHistory' => [fn (Client $c, ?string $w = null) => $c->credits->history(5, 'cur', workspaceId: $w), [], ['limit' => '5', 'cursor' => 'cur'], null],
+            'credits_listPlans' => [fn (Client $c, ?string $w = null) => $c->credits->plans(5, 'cur', workspaceId: $w), [], ['limit' => '5', 'cursor' => 'cur'], null],
+            'credits_previewPurchase' => [fn (Client $c, ?string $w = null) => $c->credits->previewPurchase(10, workspaceId: $w), [], ['units' => '10'], null],
+            'customers_delete' => [fn (Client $c, ?string $w = null) => $c->customers->remove('52998224725', workspaceId: $w), ['52998224725'], [], null],
+            'customers_get' => [fn (Client $c, ?string $w = null) => $c->customers->get('52998224725', workspaceId: $w), ['52998224725'], [], null],
+            'customers_search' => [fn (Client $c, ?string $w = null) => $c->customers->search(['search' => 'ana', 'limit' => 5, 'cursor' => '20'], workspaceId: $w), [], ['search' => 'ana', 'limit' => '5', 'cursor' => '20'], null],
+            'customers_update' => [fn (Client $c, ?string $w = null) => $c->customers->update('52998224725', ['name' => 'Ana'], workspaceId: $w), ['52998224725'], [], ['name' => 'Ana']],
+            'dpsSequence_get' => [fn (Client $c, ?string $w = null) => $c->dpsSequence->get('C1', workspaceId: $w), ['C1'], [], null],
+            'dpsSequence_set' => [fn (Client $c, ?string $w = null) => $c->dpsSequence->set('C1', 120, workspaceId: $w), ['C1'], [], ['lastNumber' => 120]],
+            'fiscalPortal_status' => [fn (Client $c, ?string $w = null) => $c->fiscalPortal->status(workspaceId: $w), [], [], null],
+            'fiscalProfiles_approve' => [fn (Client $c, ?string $w = null) => $c->fiscalProfiles->approve('C1', 'P1', workspaceId: $w), ['C1', 'P1'], [], null],
+            'fiscalProfiles_list' => [fn (Client $c, ?string $w = null) => $c->fiscalProfiles->list('C1', workspaceId: $w), ['C1'], [], null],
+            'fiscalProfiles_upsert' => [fn (Client $c, ?string $w = null) => $c->fiscalProfiles->upsert('C1', ['taxRegime' => 'MEI'], workspaceId: $w), ['C1'], [], ['taxRegime' => 'MEI']],
             'health_live' => [fn (Client $c) => $c->health->live(), [], [], null],
-            'imports_discard' => [fn (Client $c) => $c->imports->discard('I1'), ['I1'], [], null],
-            'imports_downloadErrors' => [fn (Client $c) => $c->imports->downloadErrors('I1'), ['I1'], [], null],
-            'imports_downloadTemplate' => [fn (Client $c) => $c->imports->downloadTemplate(), [], [], null],
-            'imports_emit' => [fn (Client $c) => $c->imports->emit('I1', true), ['I1'], [], ['sendEmail' => true]],
-            'imports_get' => [fn (Client $c) => $c->imports->get('I1'), ['I1'], [], null],
-            'imports_list' => [fn (Client $c) => $c->imports->list(10), [], ['limit' => '10'], null],
-            'imports_listRows' => [fn (Client $c) => $c->imports->listRows('I1', ['status' => 'invalid', 'limit' => 20, 'cursor' => 'cur']), ['I1'], ['status' => 'invalid', 'limit' => '20', 'cursor' => 'cur'], null],
-            'imports_start' => [fn (Client $c) => $c->imports->start("a,b\n1,2", 'C1', 'nfse.csv'), [], [], null],
-            'imports_updateRow' => [fn (Client $c) => $c->imports->updateRow('I1', 7, ['amount' => '10']), ['I1', '7'], [], ['item' => ['amount' => '10']]],
-            'integrationConnections_activate' => [fn (Client $c) => $c->integrationConnections->activate('N1'), ['N1'], [], null],
-            'integrationConnections_create' => [fn (Client $c) => $c->integrationConnections->create(['provider' => 'p', 'companyId' => 'C1', 'credentials' => ['k' => 'v']]), [], [], ['provider' => 'p', 'companyId' => 'C1', 'credentials' => ['k' => 'v']]],
-            'integrationConnections_disconnect' => [fn (Client $c) => $c->integrationConnections->disconnect('N1'), ['N1'], [], null],
-            'integrationConnections_get' => [fn (Client $c) => $c->integrationConnections->get('N1'), ['N1'], [], null],
-            'integrationConnections_list' => [fn (Client $c) => $c->integrationConnections->list(), [], [], null],
-            'integrationConnections_listEvents' => [fn (Client $c) => $c->integrationConnections->listEvents('N1', 5), ['N1'], ['limit' => '5'], null],
-            'integrationConnections_listOperations' => [fn (Client $c) => $c->integrationConnections->listOperations('N1', 5), ['N1'], ['limit' => '5'], null],
-            'integrationConnections_listRules' => [fn (Client $c) => $c->integrationConnections->listRules('N1'), ['N1'], [], null],
-            'integrationConnections_pause' => [fn (Client $c) => $c->integrationConnections->pause('N1'), ['N1'], [], null],
-            'integrationConnections_replaceRules' => [fn (Client $c) => $c->integrationConnections->replaceRules('N1', [['sendEmail' => true, 'service' => ['description' => 'x']]]), ['N1'], [], ['rules' => [['sendEmail' => true, 'service' => ['description' => 'x']]]]],
-            'integrationConnections_updateCredentials' => [fn (Client $c) => $c->integrationConnections->updateCredentials('N1', ['k' => 'v2']), ['N1'], [], ['credentials' => ['k' => 'v2']]],
-            'integrationConnections_validate' => [fn (Client $c) => $c->integrationConnections->validate('N1'), ['N1'], [], null],
-            'integrationOperations_completeCustomer' => [fn (Client $c) => $c->integrationOperations->completeCustomer('O1', ['taxId' => '52998224725']), ['O1'], [], ['taxId' => '52998224725']],
-            'integrationOperations_retry' => [fn (Client $c) => $c->integrationOperations->retry('O1'), ['O1'], [], null],
-            'integrations_listProviders' => [fn (Client $c) => $c->integrations->listProviders(), [], [], null],
-            'invoicePackage_download' => [fn (Client $c) => $c->invoicePackage->download('C1', '2026-10', 'xml,pdf'), ['C1'], ['month' => '2026-10', 'include' => 'xml,pdf'], null],
-            'invoicePackage_summary' => [fn (Client $c) => $c->invoicePackage->summary('C1', '2026-10'), ['C1'], ['month' => '2026-10'], null],
-            'invoices_calculate' => [fn (Client $c) => $c->invoices->calculate($invoice), [], [], $invoice],
-            'invoices_cancel' => [fn (Client $c) => $c->invoices->cancel('V1', 'other', 'descricao com mais de quinze'), ['V1'], [], ['reason' => 'other', 'description' => 'descricao com mais de quinze']],
-            'invoices_create' => [fn (Client $c) => $c->invoices->create($invoice, 'idem-1'), [], [], $invoice, true],
-            'invoices_createBatch' => [fn (Client $c) => $c->invoices->createBatch([$invoice]), [], [], ['invoices' => [$invoice]]],
-            'invoices_createDownloadUrl' => [fn (Client $c) => $c->invoices->downloadUrl('V1', 'pdf'), ['V1'], [], ['format' => 'pdf']],
-            'invoices_downloadPdf' => [fn (Client $c) => $c->invoices->pdf('V1', 'a4'), ['V1'], ['layout' => 'a4'], null],
-            'invoices_downloadXml' => [fn (Client $c) => $c->invoices->xml('V1'), ['V1'], [], null],
-            'invoices_get' => [fn (Client $c) => $c->invoices->get('V1'), ['V1'], [], null],
-            'invoices_list' => [fn (Client $c) => $c->invoices->list(['type' => 'all', 'origin' => 'import', 'companyId' => 'C1', 'status' => 'authorized', 'from' => '2026-12-01', 'to' => '2026-12-31', 'externalId' => 'pedido_1', 'customerTaxId' => '12ABC34501DE35', 'limit' => 5, 'cursor' => 'cur']), [], ['type' => 'all', 'origin' => 'import', 'companyId' => 'C1', 'status' => 'authorized', 'from' => '2026-12-01', 'to' => '2026-12-31', 'externalId' => 'pedido_1', 'customerTaxId' => '12ABC34501DE35', 'limit' => '5', 'cursor' => 'cur'], null],
-            'invoices_listEvents' => [fn (Client $c) => $c->invoices->events('V1', ['limit' => 5, 'cursor' => 'cur']), ['V1'], ['limit' => '5', 'cursor' => 'cur'], null],
-            'invoices_overview' => [fn (Client $c) => $c->invoices->overview('30d'), [], ['period' => '30d'], null],
-            'invoices_review' => [fn (Client $c) => $c->invoices->review('retry', ['V1', 'V2']), [], [], ['action' => 'retry', 'invoiceIds' => ['V1', 'V2']]],
-            'invoices_sendEmail' => [fn (Client $c) => $c->invoices->sendEmail('V1', 'idem-2', 'outro@example.com'), ['V1'], [], ['email' => 'outro@example.com'], true],
-            'invoices_substitute' => [fn (Client $c) => $c->invoices->substitute('V1', ['description' => 'corrigir descricao do servico'], 'idem-3'), ['V1'], [], ['description' => 'corrigir descricao do servico'], true],
+            'imports_discard' => [fn (Client $c, ?string $w = null) => $c->imports->discard('I1', workspaceId: $w), ['I1'], [], null],
+            'imports_downloadErrors' => [fn (Client $c, ?string $w = null) => $c->imports->downloadErrors('I1', workspaceId: $w), ['I1'], [], null],
+            'imports_downloadTemplate' => [fn (Client $c, ?string $w = null) => $c->imports->downloadTemplate(workspaceId: $w), [], [], null],
+            'imports_emit' => [fn (Client $c, ?string $w = null) => $c->imports->emit('I1', true, workspaceId: $w), ['I1'], [], ['sendEmail' => true]],
+            'imports_get' => [fn (Client $c, ?string $w = null) => $c->imports->get('I1', workspaceId: $w), ['I1'], [], null],
+            'imports_list' => [fn (Client $c, ?string $w = null) => $c->imports->list(10, workspaceId: $w), [], ['limit' => '10'], null],
+            'imports_listRows' => [fn (Client $c, ?string $w = null) => $c->imports->listRows('I1', ['status' => 'invalid', 'limit' => 20, 'cursor' => 'cur'], workspaceId: $w), ['I1'], ['status' => 'invalid', 'limit' => '20', 'cursor' => 'cur'], null],
+            'imports_start' => [fn (Client $c, ?string $w = null) => $c->imports->start("a,b\n1,2", 'C1', 'nfse.csv', workspaceId: $w), [], [], null],
+            'imports_updateRow' => [fn (Client $c, ?string $w = null) => $c->imports->updateRow('I1', 7, ['amount' => '10'], workspaceId: $w), ['I1', '7'], [], ['item' => ['amount' => '10']]],
+            'integrationConnections_activate' => [fn (Client $c, ?string $w = null) => $c->integrationConnections->activate('N1', workspaceId: $w), ['N1'], [], null],
+            'integrationConnections_create' => [fn (Client $c, ?string $w = null) => $c->integrationConnections->create(['provider' => 'p', 'companyId' => 'C1', 'credentials' => ['k' => 'v']], workspaceId: $w), [], [], ['provider' => 'p', 'companyId' => 'C1', 'credentials' => ['k' => 'v']]],
+            'integrationConnections_disconnect' => [fn (Client $c, ?string $w = null) => $c->integrationConnections->disconnect('N1', workspaceId: $w), ['N1'], [], null],
+            'integrationConnections_get' => [fn (Client $c, ?string $w = null) => $c->integrationConnections->get('N1', workspaceId: $w), ['N1'], [], null],
+            'integrationConnections_list' => [fn (Client $c, ?string $w = null) => $c->integrationConnections->list(workspaceId: $w), [], [], null],
+            'integrationConnections_listEvents' => [fn (Client $c, ?string $w = null) => $c->integrationConnections->listEvents('N1', 5, workspaceId: $w), ['N1'], ['limit' => '5'], null],
+            'integrationConnections_listOperations' => [fn (Client $c, ?string $w = null) => $c->integrationConnections->listOperations('N1', 5, workspaceId: $w), ['N1'], ['limit' => '5'], null],
+            'integrationConnections_listRules' => [fn (Client $c, ?string $w = null) => $c->integrationConnections->listRules('N1', workspaceId: $w), ['N1'], [], null],
+            'integrationConnections_pause' => [fn (Client $c, ?string $w = null) => $c->integrationConnections->pause('N1', workspaceId: $w), ['N1'], [], null],
+            'integrationConnections_replaceRules' => [fn (Client $c, ?string $w = null) => $c->integrationConnections->replaceRules('N1', [['sendEmail' => true, 'service' => ['description' => 'x']]], workspaceId: $w), ['N1'], [], ['rules' => [['sendEmail' => true, 'service' => ['description' => 'x']]]]],
+            'integrationConnections_updateCredentials' => [fn (Client $c, ?string $w = null) => $c->integrationConnections->updateCredentials('N1', ['k' => 'v2'], workspaceId: $w), ['N1'], [], ['credentials' => ['k' => 'v2']]],
+            'integrationConnections_validate' => [fn (Client $c, ?string $w = null) => $c->integrationConnections->validate('N1', workspaceId: $w), ['N1'], [], null],
+            'integrationOperations_completeCustomer' => [fn (Client $c, ?string $w = null) => $c->integrationOperations->completeCustomer('O1', ['taxId' => '52998224725'], workspaceId: $w), ['O1'], [], ['taxId' => '52998224725']],
+            'integrationOperations_retry' => [fn (Client $c, ?string $w = null) => $c->integrationOperations->retry('O1', workspaceId: $w), ['O1'], [], null],
+            'integrations_listProviders' => [fn (Client $c, ?string $w = null) => $c->integrations->listProviders(workspaceId: $w), [], [], null],
+            'invoicePackage_download' => [fn (Client $c, ?string $w = null) => $c->invoicePackage->download('C1', '2026-10', 'xml,pdf', workspaceId: $w), ['C1'], ['month' => '2026-10', 'include' => 'xml,pdf'], null],
+            'invoicePackage_summary' => [fn (Client $c, ?string $w = null) => $c->invoicePackage->summary('C1', '2026-10', workspaceId: $w), ['C1'], ['month' => '2026-10'], null],
+            'invoices_calculate' => [fn (Client $c, ?string $w = null) => $c->invoices->calculate($invoice, workspaceId: $w), [], [], $invoice],
+            'invoices_cancel' => [fn (Client $c, ?string $w = null) => $c->invoices->cancel('V1', 'other', 'descricao com mais de quinze', workspaceId: $w), ['V1'], [], ['reason' => 'other', 'description' => 'descricao com mais de quinze']],
+            'invoices_create' => [fn (Client $c, ?string $w = null) => $c->invoices->create($invoice, 'idem-1', workspaceId: $w), [], [], $invoice, true],
+            'invoices_createBatch' => [fn (Client $c, ?string $w = null) => $c->invoices->createBatch([$invoice], workspaceId: $w), [], [], ['invoices' => [$invoice]]],
+            'invoices_createDownloadUrl' => [fn (Client $c, ?string $w = null) => $c->invoices->downloadUrl('V1', 'pdf', workspaceId: $w), ['V1'], [], ['format' => 'pdf']],
+            'invoices_downloadPdf' => [fn (Client $c, ?string $w = null) => $c->invoices->pdf('V1', 'a4', workspaceId: $w), ['V1'], ['layout' => 'a4'], null],
+            'invoices_downloadXml' => [fn (Client $c, ?string $w = null) => $c->invoices->xml('V1', workspaceId: $w), ['V1'], [], null],
+            'invoices_get' => [fn (Client $c, ?string $w = null) => $c->invoices->get('V1', workspaceId: $w), ['V1'], [], null],
+            'invoices_list' => [fn (Client $c, ?string $w = null) => $c->invoices->list(['type' => 'all', 'origin' => 'import', 'companyId' => 'C1', 'status' => 'authorized', 'from' => '2026-12-01', 'to' => '2026-12-31', 'externalId' => 'pedido_1', 'customerTaxId' => '12ABC34501DE35', 'limit' => 5, 'cursor' => 'cur'], workspaceId: $w), [], ['type' => 'all', 'origin' => 'import', 'companyId' => 'C1', 'status' => 'authorized', 'from' => '2026-12-01', 'to' => '2026-12-31', 'externalId' => 'pedido_1', 'customerTaxId' => '12ABC34501DE35', 'limit' => '5', 'cursor' => 'cur'], null],
+            'invoices_listEvents' => [fn (Client $c, ?string $w = null) => $c->invoices->events('V1', ['limit' => 5, 'cursor' => 'cur'], workspaceId: $w), ['V1'], ['limit' => '5', 'cursor' => 'cur'], null],
+            'invoices_overview' => [fn (Client $c, ?string $w = null) => $c->invoices->overview('30d', workspaceId: $w), [], ['period' => '30d'], null],
+            'invoices_review' => [fn (Client $c, ?string $w = null) => $c->invoices->review('retry', ['V1', 'V2'], workspaceId: $w), [], [], ['action' => 'retry', 'invoiceIds' => ['V1', 'V2']]],
+            'invoices_sendEmail' => [fn (Client $c, ?string $w = null) => $c->invoices->sendEmail('V1', 'idem-2', 'outro@example.com', workspaceId: $w), ['V1'], [], ['email' => 'outro@example.com'], true],
+            'invoices_substitute' => [fn (Client $c, ?string $w = null) => $c->invoices->substitute('V1', ['description' => 'corrigir descricao do servico'], 'idem-3', workspaceId: $w), ['V1'], [], ['description' => 'corrigir descricao do servico'], true],
             'plans_get' => [fn (Client $c) => $c->plans->get('equipe', 'annual'), ['equipe'], ['cycle' => 'annual'], null],
             'plans_list' => [fn (Client $c) => $c->plans->list(5, 'cur', 'annual'), [], ['limit' => '5', 'cursor' => 'cur', 'cycle' => 'annual'], null],
-            'schedules_cancel' => [fn (Client $c) => $c->schedules->cancel('S1'), ['S1'], [], null],
-            'schedules_get' => [fn (Client $c) => $c->schedules->get('S1'), ['S1'], [], null],
-            'schedules_list' => [fn (Client $c) => $c->schedules->list(['type' => 'nfe', 'status' => 'active', 'companyId' => 'C1', 'limit' => 5, 'cursor' => '10']), [], ['type' => 'nfe', 'status' => 'active', 'companyId' => 'C1', 'limit' => '5', 'cursor' => '10'], null],
-            'schedules_listRuns' => [fn (Client $c) => $c->schedules->listRuns('S1', ['type' => 'nfe', 'limit' => 5, 'cursor' => 'cur']), ['S1'], ['type' => 'nfe', 'limit' => '5', 'cursor' => 'cur'], null],
-            'schedules_pause' => [fn (Client $c) => $c->schedules->pause('S1'), ['S1'], [], null],
-            'schedules_resume' => [fn (Client $c) => $c->schedules->resume('S1'), ['S1'], [], null],
-            'schedules_update' => [fn (Client $c) => $c->schedules->update('S1', ['frequency' => 'MONTHLY']), ['S1'], [], ['frequency' => 'MONTHLY']],
-            'serviceFavorites_create' => [fn (Client $c) => $c->serviceFavorites->create('C1', ['label' => 'a', 'description' => 'b', 'serviceCode' => '010101']), ['C1'], [], ['label' => 'a', 'description' => 'b', 'serviceCode' => '010101']],
-            'serviceFavorites_delete' => [fn (Client $c) => $c->serviceFavorites->remove('C1', 'F1'), ['C1', 'F1'], [], null],
-            'serviceFavorites_list' => [fn (Client $c) => $c->serviceFavorites->list('C1', 'product'), ['C1'], ['kind' => 'product'], null],
-            'serviceTaxProfiles_approve' => [fn (Client $c) => $c->serviceTaxProfiles->approve('C1', 'T1'), ['C1', 'T1'], [], null],
-            'serviceTaxProfiles_create' => [fn (Client $c) => $c->serviceTaxProfiles->create('C1', ['name' => 'a', 'serviceCode' => '010101', 'effectiveFrom' => '2026-01-01']), ['C1'], [], ['name' => 'a', 'serviceCode' => '010101', 'effectiveFrom' => '2026-01-01']],
-            'serviceTaxProfiles_delete' => [fn (Client $c) => $c->serviceTaxProfiles->remove('C1', 'T1'), ['C1', 'T1'], [], null],
-            'serviceTaxProfiles_list' => [fn (Client $c) => $c->serviceTaxProfiles->list('C1', '2026-11-24'), ['C1'], ['date' => '2026-11-24'], null],
-            'serviceTaxProfiles_update' => [fn (Client $c) => $c->serviceTaxProfiles->update('C1', 'T1', ['name' => 'b']), ['C1', 'T1'], [], ['name' => 'b']],
-            'webhookDeliveries_list' => [fn (Client $c) => $c->webhooks->deliveries->list(24, 'test', 5, 'cur', 'V1', 'D1', 'nfe.document.authorized', 'failed'), [], ['hours' => '24', 'environment' => 'test', 'limit' => '5', 'cursor' => 'cur', 'invoice_id' => 'V1', 'document_id' => 'D1', 'event_type' => 'nfe.document.authorized', 'status' => 'failed'], null],
-            'webhookDeliveries_retry' => [fn (Client $c) => $c->webhooks->deliveries->retry('D1'), ['D1'], [], null],
-            'webhookDeliveries_stats' => [fn (Client $c) => $c->webhooks->deliveries->stats(24, 'live'), [], ['hours' => '24', 'environment' => 'live'], null],
-            'webhooks_create' => [fn (Client $c) => $c->webhooks->create(['url' => 'https://example.com/h', 'events' => ['nfse.invoice.taker_rejected']]), [], [], ['url' => 'https://example.com/h', 'events' => ['nfse.invoice.taker_rejected']]],
-            'webhooks_delete' => [fn (Client $c) => $c->webhooks->remove('W1'), ['W1'], [], null],
-            'webhooks_list' => [fn (Client $c) => $c->webhooks->list(['limit' => 5, 'cursor' => 'cur']), [], ['limit' => '5', 'cursor' => 'cur'], null],
-            'webhooks_test' => [fn (Client $c) => $c->webhooks->test('W1'), ['W1'], [], null],
+            'schedules_cancel' => [fn (Client $c, ?string $w = null) => $c->schedules->cancel('S1', workspaceId: $w), ['S1'], [], null],
+            'schedules_get' => [fn (Client $c, ?string $w = null) => $c->schedules->get('S1', workspaceId: $w), ['S1'], [], null],
+            'schedules_list' => [fn (Client $c, ?string $w = null) => $c->schedules->list(['type' => 'nfe', 'status' => 'active', 'companyId' => 'C1', 'limit' => 5, 'cursor' => '10'], workspaceId: $w), [], ['type' => 'nfe', 'status' => 'active', 'companyId' => 'C1', 'limit' => '5', 'cursor' => '10'], null],
+            'schedules_listRuns' => [fn (Client $c, ?string $w = null) => $c->schedules->listRuns('S1', ['type' => 'nfe', 'limit' => 5, 'cursor' => 'cur'], workspaceId: $w), ['S1'], ['type' => 'nfe', 'limit' => '5', 'cursor' => 'cur'], null],
+            'schedules_pause' => [fn (Client $c, ?string $w = null) => $c->schedules->pause('S1', workspaceId: $w), ['S1'], [], null],
+            'schedules_resume' => [fn (Client $c, ?string $w = null) => $c->schedules->resume('S1', workspaceId: $w), ['S1'], [], null],
+            'schedules_update' => [fn (Client $c, ?string $w = null) => $c->schedules->update('S1', ['frequency' => 'MONTHLY'], workspaceId: $w), ['S1'], [], ['frequency' => 'MONTHLY']],
+            'serviceFavorites_create' => [fn (Client $c, ?string $w = null) => $c->serviceFavorites->create('C1', ['label' => 'a', 'description' => 'b', 'serviceCode' => '010101'], workspaceId: $w), ['C1'], [], ['label' => 'a', 'description' => 'b', 'serviceCode' => '010101']],
+            'serviceFavorites_delete' => [fn (Client $c, ?string $w = null) => $c->serviceFavorites->remove('C1', 'F1', workspaceId: $w), ['C1', 'F1'], [], null],
+            'serviceFavorites_list' => [fn (Client $c, ?string $w = null) => $c->serviceFavorites->list('C1', 'product', workspaceId: $w), ['C1'], ['kind' => 'product'], null],
+            'serviceTaxProfiles_approve' => [fn (Client $c, ?string $w = null) => $c->serviceTaxProfiles->approve('C1', 'T1', workspaceId: $w), ['C1', 'T1'], [], null],
+            'serviceTaxProfiles_create' => [fn (Client $c, ?string $w = null) => $c->serviceTaxProfiles->create('C1', ['name' => 'a', 'serviceCode' => '010101', 'effectiveFrom' => '2026-01-01'], workspaceId: $w), ['C1'], [], ['name' => 'a', 'serviceCode' => '010101', 'effectiveFrom' => '2026-01-01']],
+            'serviceTaxProfiles_delete' => [fn (Client $c, ?string $w = null) => $c->serviceTaxProfiles->remove('C1', 'T1', workspaceId: $w), ['C1', 'T1'], [], null],
+            'serviceTaxProfiles_list' => [fn (Client $c, ?string $w = null) => $c->serviceTaxProfiles->list('C1', '2026-11-24', workspaceId: $w), ['C1'], ['date' => '2026-11-24'], null],
+            'serviceTaxProfiles_update' => [fn (Client $c, ?string $w = null) => $c->serviceTaxProfiles->update('C1', 'T1', ['name' => 'b'], workspaceId: $w), ['C1', 'T1'], [], ['name' => 'b']],
+            'webhookDeliveries_list' => [fn (Client $c, ?string $w = null) => $c->webhooks->deliveries->list(24, 'test', 5, 'cur', 'V1', 'D1', 'nfe.document.authorized', 'failed', workspaceId: $w), [], ['hours' => '24', 'environment' => 'test', 'limit' => '5', 'cursor' => 'cur', 'invoice_id' => 'V1', 'document_id' => 'D1', 'event_type' => 'nfe.document.authorized', 'status' => 'failed'], null],
+            'webhookDeliveries_retry' => [fn (Client $c, ?string $w = null) => $c->webhooks->deliveries->retry('D1', workspaceId: $w), ['D1'], [], null],
+            'webhookDeliveries_stats' => [fn (Client $c, ?string $w = null) => $c->webhooks->deliveries->stats(24, 'live', workspaceId: $w), [], ['hours' => '24', 'environment' => 'live'], null],
+            'webhooks_create' => [fn (Client $c, ?string $w = null) => $c->webhooks->create(['url' => 'https://example.com/h', 'events' => ['nfse.invoice.taker_rejected']], workspaceId: $w), [], [], ['url' => 'https://example.com/h', 'events' => ['nfse.invoice.taker_rejected']]],
+            'webhooks_delete' => [fn (Client $c, ?string $w = null) => $c->webhooks->remove('W1', workspaceId: $w), ['W1'], [], null],
+            'webhooks_list' => [fn (Client $c, ?string $w = null) => $c->webhooks->list(['limit' => 5, 'cursor' => 'cur'], workspaceId: $w), [], ['limit' => '5', 'cursor' => 'cur'], null],
+            'webhooks_test' => [fn (Client $c, ?string $w = null) => $c->webhooks->test('W1', workspaceId: $w), ['W1'], [], null],
         ];
     }
 
@@ -222,12 +231,12 @@ final class OperationsTest extends TestCase
         return $out;
     }
 
-    public function testContractIsVersion060With123Operations(): void
+    public function testContractIsVersion070With128Operations(): void
     {
         $spec = self::spec();
 
-        self::assertSame('0.6.0', $spec['info']['version']);
-        self::assertCount(123, self::contractOperations());
+        self::assertSame('0.7.0', $spec['info']['version']);
+        self::assertCount(128, self::contractOperations());
     }
 
     public function testEveryContractOperationIsImplementedAndNothingElseIsMapped(): void
@@ -307,6 +316,42 @@ final class OperationsTest extends TestCase
         if (in_array($operationId, self::RAW, true)) {
             self::assertInstanceOf(DownloadedFile::class, $result->data);
             self::assertSame('BYTES', $result->data->content);
+        }
+    }
+
+    #[DataProvider('operationIds')]
+    public function testWorkspaceHeaderIsSentExactlyWhereTheContractListsIt(string $operationId): void
+    {
+        [$call] = self::operations()[$operationId];
+        [$method, $template] = self::contractOperations()[$operationId];
+        $listed = false;
+        foreach (self::spec()['paths'][$template][strtolower($method)]['parameters'] ?? [] as $parameter) {
+            if (($parameter['$ref'] ?? '') === '#/components/parameters/CorvoWorkspace') {
+                $listed = true;
+            }
+        }
+
+        // client option, override per call, per call only, bound client, and none at all
+        $sent = function (array $options, ?string $perCall, ?string $bound = null) use ($call, $operationId): string {
+            $response = match (true) {
+                in_array($operationId, self::RAW, true) => new Response(200, [], 'BYTES'),
+                default => MockApi::json(['data' => [], 'pagination' => ['limit' => 5, 'hasMore' => false, 'nextCursor' => null]]),
+            };
+            [$client, $mock] = MockApi::client([$response], $options);
+            $client = $bound === null ? $client : $client->withWorkspace($bound);
+            self::assertNull($call($client, $perCall)->error);
+            $request = $mock->getLastRequest();
+            self::assertNotNull($request);
+
+            return $request->getHeaderLine('Corvo-Workspace');
+        };
+
+        self::assertSame($listed ? 'ws-client' : '', $sent(['workspace_id' => 'ws-client'], null));
+        self::assertSame($listed ? 'ws-bound' : '', $sent([], null, 'ws-bound'));
+        self::assertSame('', $sent([], null));
+        if ($listed) {
+            self::assertSame('ws-call', $sent(['workspace_id' => 'ws-client'], 'ws-call'));
+            self::assertSame('ws-call', $sent([], 'ws-call'));
         }
     }
 

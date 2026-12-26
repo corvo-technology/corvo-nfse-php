@@ -23,8 +23,10 @@ final readonly class QuotaStatus
         public int $maxActiveCompanies,
         public ?string $periodStart,
         public ?string $periodEnd,
-        /** Set when `canEmit` is false: no_credits, daily_limit_exceeded, company_limit_exceeded or plan_blocked. */
+        /** Set when `canEmit` is false: no_credits, daily_limit_exceeded, company_limit_exceeded, plan_blocked or workspace_limit_reached. */
         public ?string $reason,
+        /** True when the workspace spends the notes of another workspace; the figures are its own. */
+        public ?bool $shared = null,
     ) {
     }
 
@@ -46,6 +48,7 @@ final readonly class QuotaStatus
             self::wireStr($data, 'periodStart'),
             self::wireStr($data, 'periodEnd'),
             self::wireStr($data, 'reason'),
+            self::wireBool($data, 'shared'),
         );
     }
 }

@@ -29,6 +29,7 @@ use CorvoNfse\Resources\ServiceFavorites;
 use CorvoNfse\Resources\ServiceTaxProfiles;
 use CorvoNfse\Resources\Settings;
 use CorvoNfse\Resources\Webhooks;
+use CorvoNfse\Resources\Workspaces;
 use GuzzleHttp\ClientInterface;
 use InvalidArgumentException;
 
@@ -73,6 +74,7 @@ final class Client
     public readonly ServiceTaxProfiles $serviceTaxProfiles;
     public readonly Settings $settings;
     public readonly Webhooks $webhooks;
+    public readonly Workspaces $workspaces;
 
     /**
      * @param array{
@@ -81,12 +83,71 @@ final class Client
      *     prefix?: string,
      *     timeout?: float|int,
      *     allow_insecure_http?: bool,
-     *     http_client?: ClientInterface
-     * } $options
+     *     http_client?: ClientInterface,
+     *     workspace_id?: string|null,
+     *     workspaceId?: string|null
+     * } $options `workspace_id` (or `workspaceId`): default `Corvo-Workspace` of every call that takes it.
+     * @param Transport|null $transport internal, used by {@see withWorkspace()} and {@see withoutWorkspace()}: `$options` are then ignored.
      *
-     * @throws InvalidArgumentException on missing api key or invalid base URL.
+     * @throws InvalidArgumentException on missing api key, invalid base URL or empty or blank workspace id.
      */
-    public function __construct(array $options = [])
+    public function __construct(array $options = [], ?Transport $transport = null)
+    {
+        $transport ??= self::transportFrom($options);
+        $this->transport = $transport;
+        $this->accountantPackage = new AccountantPackage($transport);
+        $this->billing = new Billing($transport);
+        $this->certificates = new Certificates($transport);
+        $this->cnpj = new Cnpj($transport);
+        $this->companies = new Companies($transport);
+        $this->credits = new Credits($transport);
+        $this->customers = new Customers($transport);
+        $this->dpsSequence = new DpsSequence($transport);
+        $this->fiscalPortal = new FiscalPortal($transport);
+        $this->fiscalProfiles = new FiscalProfiles($transport);
+        $this->health = new Health($transport);
+        $this->imports = new Imports($transport);
+        $this->integrationConnections = new IntegrationConnections($transport);
+        $this->integrationOperations = new IntegrationOperations($transport);
+        $this->integrations = new Integrations($transport);
+        $this->invoicePackage = new InvoicePackage($transport);
+        $this->invoices = new Invoices($transport);
+        $this->meiLimit = new MeiLimit($transport);
+        $this->nfeMarketplaces = new NfeMarketplaces($transport);
+        $this->plans = new Plans($transport);
+        $this->schedules = new Schedules($transport);
+        $this->serviceFavorites = new ServiceFavorites($transport);
+        $this->serviceTaxProfiles = new ServiceTaxProfiles($transport);
+        $this->settings = new Settings($transport);
+        $this->webhooks = new Webhooks($transport);
+        $this->workspaces = new Workspaces($transport);
+    }
+
+    /**
+     * A client bound to one workspace: every call that takes the `Corvo-Workspace` header sends
+     * `$workspaceId` (a per-call `workspaceId` still wins). It shares the API key and the HTTP client;
+     * this client is not changed. To go back to the workspace of the key, use {@see withoutWorkspace()}.
+     *
+     * @throws InvalidArgumentException on an empty or blank id.
+     */
+    public function withWorkspace(string $workspaceId): self
+    {
+        return new self(transport: $this->transport->withWorkspace($workspaceId));
+    }
+
+    /**
+     * A client that sends no `Corvo-Workspace` header, so its calls use the workspace of the API key
+     * (a per-call `workspaceId` still wins). This client is not changed.
+     */
+    public function withoutWorkspace(): self
+    {
+        return new self(transport: $this->transport->withoutWorkspace());
+    }
+
+    /**
+     * @param array<string, mixed> $options see the constructor.
+     */
+    private static function transportFrom(array $options): Transport
     {
         $apiKey = isset($options['api_key']) && is_string($options['api_key']) && $options['api_key'] !== ''
             ? $options['api_key']
@@ -104,40 +165,15 @@ final class Client
             $baseUrl = self::DEFAULT_BASE_URL;
         }
 
-        $this->transport = new Transport([
+        return new Transport([
             'api_key' => $apiKey,
             'base_url' => $baseUrl,
             'prefix' => $options['prefix'] ?? null,
             'timeout' => $options['timeout'] ?? null,
             'allow_insecure_http' => $options['allow_insecure_http'] ?? false,
             'http_client' => $options['http_client'] ?? null,
+            'workspace_id' => $options['workspace_id'] ?? $options['workspaceId'] ?? null,
         ]);
-
-        $this->accountantPackage = new AccountantPackage($this->transport);
-        $this->billing = new Billing($this->transport);
-        $this->certificates = new Certificates($this->transport);
-        $this->cnpj = new Cnpj($this->transport);
-        $this->companies = new Companies($this->transport);
-        $this->credits = new Credits($this->transport);
-        $this->customers = new Customers($this->transport);
-        $this->dpsSequence = new DpsSequence($this->transport);
-        $this->fiscalPortal = new FiscalPortal($this->transport);
-        $this->fiscalProfiles = new FiscalProfiles($this->transport);
-        $this->health = new Health($this->transport);
-        $this->imports = new Imports($this->transport);
-        $this->integrationConnections = new IntegrationConnections($this->transport);
-        $this->integrationOperations = new IntegrationOperations($this->transport);
-        $this->integrations = new Integrations($this->transport);
-        $this->invoicePackage = new InvoicePackage($this->transport);
-        $this->invoices = new Invoices($this->transport);
-        $this->meiLimit = new MeiLimit($this->transport);
-        $this->nfeMarketplaces = new NfeMarketplaces($this->transport);
-        $this->plans = new Plans($this->transport);
-        $this->schedules = new Schedules($this->transport);
-        $this->serviceFavorites = new ServiceFavorites($this->transport);
-        $this->serviceTaxProfiles = new ServiceTaxProfiles($this->transport);
-        $this->settings = new Settings($this->transport);
-        $this->webhooks = new Webhooks($this->transport);
     }
 
     private static function env(string $name): string

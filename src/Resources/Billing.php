@@ -25,9 +25,9 @@ final class Billing
      *
      * @return Result<mixed>
      */
-    public function plan(): Result
+    public function plan(?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', '/billing/plan');
+        return $this->http->request('GET', '/billing/plan', workspaceId: $workspaceId);
     }
 
     /**
@@ -35,8 +35,8 @@ final class Billing
      *
      * @return Result<mixed>
      */
-    public function usage(): Result
+    public function usage(?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', '/billing/usage');
+        return $this->http->request('GET', '/billing/usage', workspaceId: $workspaceId);
     }
 }

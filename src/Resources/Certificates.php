@@ -24,12 +24,13 @@ final class Certificates
      *
      * @return Result<mixed>
      */
-    public function upload(string $companyId, string $file, string $password, ?string $fileName = null): Result
+    public function upload(string $companyId, string $file, string $password, ?string $fileName = null, ?string $workspaceId = null): Result
     {
         return $this->http->requestMultipart(
             'POST',
             '/companies/' . rawurlencode($companyId) . '/certificates',
             self::parts($file, $password, $fileName),
+            workspaceId: $workspaceId,
         );
     }
 
@@ -38,12 +39,13 @@ final class Certificates
      *
      * @return Result<mixed> array{data: list<mixed>, pagination: array<string, mixed>}
      */
-    public function list(string $companyId, ?int $limit = null, ?string $cursor = null): Result
+    public function list(string $companyId, ?int $limit = null, ?string $cursor = null, ?string $workspaceId = null): Result
     {
         return $this->http->list(
             '/companies/' . rawurlencode($companyId) . '/certificates',
             ['limit' => $limit, 'cursor' => $cursor],
             static fn (mixed $item): mixed => $item,
+            workspaceId: $workspaceId,
         );
     }
 
@@ -52,11 +54,12 @@ final class Certificates
      *
      * @return Result<mixed>
      */
-    public function remove(string $companyId, string $certId): Result
+    public function remove(string $companyId, string $certId, ?string $workspaceId = null): Result
     {
         return $this->http->request(
             'DELETE',
             '/companies/' . rawurlencode($companyId) . '/certificates/' . rawurlencode($certId),
+            workspaceId: $workspaceId,
         );
     }
 
@@ -65,12 +68,13 @@ final class Certificates
      *
      * @return Result<mixed> array{data: list<mixed>, pagination: array<string, mixed>} of `ProxyCertificate`.
      */
-    public function listOffice(?int $limit = null, ?string $cursor = null): Result
+    public function listOffice(?int $limit = null, ?string $cursor = null, ?string $workspaceId = null): Result
     {
         return $this->http->list(
             '/certificates',
             ['limit' => $limit, 'cursor' => $cursor],
             static fn (mixed $item): mixed => $item,
+            workspaceId: $workspaceId,
         );
     }
 
@@ -83,9 +87,9 @@ final class Certificates
      *
      * @return \Generator<int, mixed>
      */
-    public function iterateOffice(array $params = []): \Generator
+    public function iterateOffice(array $params = [], ?string $workspaceId = null): \Generator
     {
-        return $this->http->iterate('/certificates', $params, static fn (mixed $item): mixed => $item);
+        return $this->http->iterate('/certificates', $params, static fn (mixed $item): mixed => $item, workspaceId: $workspaceId);
     }
 
     /**
@@ -96,9 +100,9 @@ final class Certificates
      *
      * @return Result<mixed> `ProxyCertificate`.
      */
-    public function uploadOffice(string $file, string $password, ?string $fileName = null): Result
+    public function uploadOffice(string $file, string $password, ?string $fileName = null, ?string $workspaceId = null): Result
     {
-        return $this->http->requestMultipart('POST', '/certificates', self::parts($file, $password, $fileName));
+        return $this->http->requestMultipart('POST', '/certificates', self::parts($file, $password, $fileName), workspaceId: $workspaceId);
     }
 
     /**
@@ -107,12 +111,13 @@ final class Certificates
      * @return Result<mixed> `ProxyCertificate` with `movedCompanies` and `holderChanged` (when true, check that
      *         the power of attorney also covers the new holder).
      */
-    public function replaceOffice(string $id, string $file, string $password, ?string $fileName = null): Result
+    public function replaceOffice(string $id, string $file, string $password, ?string $fileName = null, ?string $workspaceId = null): Result
     {
         return $this->http->requestMultipart(
             'POST',
             '/certificates/' . rawurlencode($id) . '/replace',
             self::parts($file, $password, $fileName),
+            workspaceId: $workspaceId,
         );
     }
 
@@ -122,9 +127,9 @@ final class Certificates
      *
      * @return Result<mixed>
      */
-    public function removeOffice(string $id): Result
+    public function removeOffice(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('DELETE', '/certificates/' . rawurlencode($id));
+        return $this->http->request('DELETE', '/certificates/' . rawurlencode($id), workspaceId: $workspaceId);
     }
 
     /** @return array<int, array<string, mixed>> */

@@ -24,9 +24,9 @@ final class Companies
      *
      * @return Result<mixed>
      */
-    public function create(array $params): Result
+    public function create(array $params, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', '/companies', json: $params);
+        return $this->http->request('POST', '/companies', json: $params, workspaceId: $workspaceId);
     }
 
     /**
@@ -36,12 +36,13 @@ final class Companies
      *
      * @return Result<mixed> array{data: list<mixed>, pagination: array<string, mixed>}
      */
-    public function list(?int $limit = null, ?string $cursor = null, ?string $proxyStatus = null): Result
+    public function list(?int $limit = null, ?string $cursor = null, ?string $proxyStatus = null, ?string $workspaceId = null): Result
     {
         return $this->http->list(
             '/companies',
             ['limit' => $limit, 'cursor' => $cursor, 'proxyStatus' => $proxyStatus],
             self::plain(),
+            workspaceId: $workspaceId,
         );
     }
 
@@ -54,9 +55,9 @@ final class Companies
      *
      * @return \Generator<int, mixed>
      */
-    public function iterate(array $params = []): \Generator
+    public function iterate(array $params = [], ?string $workspaceId = null): \Generator
     {
-        return $this->http->iterate('/companies', $params, self::plain());
+        return $this->http->iterate('/companies', $params, self::plain(), workspaceId: $workspaceId);
     }
 
     /**
@@ -70,14 +71,14 @@ final class Companies
      * @return Result<mixed> `CompanyBatchResult`: `{results, created, exists, errors}`; each result is
      *         `{cnpj, status: created|exists|error, companyId?, code?, message?}`.
      */
-    public function createBatch(array $items, ?string $certificateId = null): Result
+    public function createBatch(array $items, ?string $certificateId = null, ?string $workspaceId = null): Result
     {
         $body = ['items' => array_values($items)];
         if ($certificateId !== null) {
             $body['certificateId'] = $certificateId;
         }
 
-        return $this->http->request('POST', '/companies/batch', json: $body);
+        return $this->http->request('POST', '/companies/batch', json: $body, workspaceId: $workspaceId);
     }
 
     /**
@@ -85,9 +86,9 @@ final class Companies
      *
      * @return Result<mixed>
      */
-    public function get(string $id): Result
+    public function get(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', '/companies/' . rawurlencode($id));
+        return $this->http->request('GET', '/companies/' . rawurlencode($id), workspaceId: $workspaceId);
     }
 
     /**
@@ -99,9 +100,9 @@ final class Companies
      *
      * @return Result<mixed>
      */
-    public function update(string $id, array $params): Result
+    public function update(string $id, array $params, ?string $workspaceId = null): Result
     {
-        return $this->http->request('PATCH', '/companies/' . rawurlencode($id), json: $params);
+        return $this->http->request('PATCH', '/companies/' . rawurlencode($id), json: $params, workspaceId: $workspaceId);
     }
 
     /**
@@ -109,9 +110,9 @@ final class Companies
      *
      * @return Result<mixed>
      */
-    public function remove(string $id): Result
+    public function remove(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('DELETE', '/companies/' . rawurlencode($id));
+        return $this->http->request('DELETE', '/companies/' . rawurlencode($id), workspaceId: $workspaceId);
     }
 
     /**
@@ -122,12 +123,13 @@ final class Companies
      *
      * @return Result<mixed> `NfeSettings`; read it with {@see \CorvoNfse\Types\NfeSettings::fromArray()}.
      */
-    public function getNfeSettings(string $id, ?string $check = null): Result
+    public function getNfeSettings(string $id, ?string $check = null, ?string $workspaceId = null): Result
     {
         return $this->http->request(
             'GET',
             '/companies/' . rawurlencode($id) . '/nfe-settings',
             query: ['check' => $check],
+            workspaceId: $workspaceId,
         );
     }
 
@@ -149,9 +151,9 @@ final class Companies
      *
      * @return Result<mixed> `NfeSettings`; `registrationWarning` is set when the SEFAZ will refuse the IE just saved.
      */
-    public function updateNfeSettings(string $id, array $params): Result
+    public function updateNfeSettings(string $id, array $params, ?string $workspaceId = null): Result
     {
-        return $this->http->request('PUT', '/companies/' . rawurlencode($id) . '/nfe-settings', json: $params);
+        return $this->http->request('PUT', '/companies/' . rawurlencode($id) . '/nfe-settings', json: $params, workspaceId: $workspaceId);
     }
 
     /** @return \Closure(mixed): mixed */
