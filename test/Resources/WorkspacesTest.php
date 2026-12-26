@@ -177,32 +177,84 @@ final class WorkspacesTest extends TestCase
         self::assertSame(self::ID, $mock->getLastRequest()?->getHeaderLine('Corvo-Workspace'));
         $client->webhooks->deliveries->stats();
         self::assertSame(self::OTHER, $mock->getLastRequest()->getHeaderLine('Corvo-Workspace'));
-        $bound->withWorkspace(null)->invoices->get('V1');
+        $bound->withoutWorkspace()->invoices->get('V1');
         self::assertFalse($mock->getLastRequest()->hasHeader('Corvo-Workspace'));
         $bound->health->ready();
         self::assertFalse($mock->getLastRequest()->hasHeader('Corvo-Workspace'));
     }
 
-    /** @return iterable<string, array{callable(): mixed}> */
-    public static function emptyIds(): iterable
+    public function testWithoutWorkspaceStillAllowsAPerCallIdAndBindingAgain(): void
     {
-        yield 'client option' => [fn () => MockApi::client([], ['workspace_id' => ''])];
-        yield 'withWorkspace' => [fn () => MockApi::client([])[0]->withWorkspace('')];
-        yield 'per call' => [fn () => MockApi::client([])[0]->invoices->create([], workspaceId: '')];
-        yield 'per call, download' => [fn () => MockApi::client([])[0]->invoices->pdf('V1', workspaceId: '')];
-        yield 'per call, upload' => [fn () => MockApi::client([])[0]->imports->start('a,b', workspaceId: '')];
+        $answer = MockApi::json(['data' => []]);
+        [$client, $mock] = MockApi::client([$answer, $answer, $answer], ['workspace_id' => self::OTHER]);
+        $keyOwn = $client->withoutWorkspace();
+
+        $keyOwn->invoices->get('V1', workspaceId: self::ID);
+        self::assertSame(self::ID, $mock->getLastRequest()?->getHeaderLine('Corvo-Workspace'));
+        $keyOwn->withWorkspace(self::ID)->invoices->get('V1');
+        self::assertSame(self::ID, $mock->getLastRequest()->getHeaderLine('Corvo-Workspace'));
+        $client->invoices->get('V1', workspaceId: null);
+        self::assertSame(self::OTHER, $mock->getLastRequest()->getHeaderLine('Corvo-Workspace'));
+    }
+
+    public function testNullOrAbsentClientOptionSendsNoHeader(): void
+    {
+        foreach ([[], ['workspace_id' => null]] as $options) {
+            [$client, $mock] = MockApi::client([MockApi::json(['data' => []])], $options);
+            $client->invoices->get('V1');
+            self::assertFalse($mock->getLastRequest()?->hasHeader('Corvo-Workspace'));
+        }
+    }
+
+    public function testWithWorkspaceRefusesNull(): void
+    {
+        $this->expectException(\TypeError::class);
+        /** @phpstan-ignore argument.type */
+        MockApi::client([])[0]->withWorkspace(null);
+    }
+
+    /** @return iterable<string, array{callable(Client, string): mixed}> */
+    public static function blankCalls(): iterable
+    {
+        yield 'withWorkspace' => [fn (Client $c, string $id) => $c->withWorkspace($id)];
+        yield 'per call' => [fn (Client $c, string $id) => $c->invoices->create([], workspaceId: $id)];
+        yield 'per call, download' => [fn (Client $c, string $id) => $c->invoices->pdf('V1', workspaceId: $id)];
+        yield 'per call, upload' => [fn (Client $c, string $id) => $c->imports->start('a,b', workspaceId: $id)];
+        yield 'per call, page' => [fn (Client $c, string $id) => $c->companies->list(workspaceId: $id)];
+        yield 'per call, iteration' => [fn (Client $c, string $id) => iterator_to_array($c->companies->iterate(workspaceId: $id))];
     }
 
     /**
      * An empty id (an empty column in your database) must not fall back to the workspace of the key.
      *
-     * @param callable(): mixed $call
+     * @param callable(Client, string): mixed $call
      */
-    #[DataProvider('emptyIds')]
-    public function testEmptyWorkspaceIdIsRefused(callable $call): void
+    #[DataProvider('blankCalls')]
+    public function testBlankWorkspaceIdIsRefusedWithoutARequest(callable $call): void
     {
-        $this->expectException(InvalidArgumentException::class);
-        $call();
+        foreach (['', '   ', "\t\n"] as $blank) {
+            [$client, $mock] = MockApi::client([MockApi::json(['data' => []])], ['workspace_id' => self::OTHER]);
+            try {
+                $call($client, $blank);
+                self::fail('expected InvalidArgumentException');
+            } catch (InvalidArgumentException) {
+                self::assertNull($mock->getLastRequest());
+            }
+        }
+    }
+
+    public function testBlankClientOptionIsRefused(): void
+    {
+        foreach (['workspace_id', 'workspaceId'] as $option) {
+            foreach (['', '   '] as $blank) {
+                try {
+                    MockApi::client([], [$option => $blank]);
+                    self::fail('expected InvalidArgumentException');
+                } catch (InvalidArgumentException $exception) {
+                    self::assertStringContainsString('workspaceId', $exception->getMessage());
+                }
+            }
+        }
     }
 
     /** A new resource method must not forget the per-call option. */

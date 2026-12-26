@@ -75,15 +75,26 @@ final class Transport
     }
 
     /**
-     * A transport that sends `Corvo-Workspace: $workspaceId` by default (`null`: no header). It shares
-     * the API key and the HTTP client with this one, which is not changed.
+     * A transport that sends `Corvo-Workspace: $workspaceId` by default. It shares the API key and the
+     * HTTP client with this one, which is not changed.
      *
-     * @throws InvalidArgumentException on an empty id.
+     * @throws InvalidArgumentException on an empty or blank id.
      */
-    public function withWorkspace(?string $workspaceId): self
+    public function withWorkspace(string $workspaceId): self
     {
         $copy = clone $this;
         $copy->workspaceId = self::workspace($workspaceId);
+
+        return $copy;
+    }
+
+    /**
+     * A transport that sends no `Corvo-Workspace` by default (the workspace of the API key).
+     */
+    public function withoutWorkspace(): self
+    {
+        $copy = clone $this;
+        $copy->workspaceId = null;
 
         return $copy;
     }
@@ -308,12 +319,12 @@ final class Transport
     }
 
     /**
-     * An empty id is refused: sending no header would act on the workspace of the key instead.
+     * An empty or blank id is refused: sending no header would act on the workspace of the key instead.
      */
     private static function workspace(mixed $workspaceId): ?string
     {
-        if ($workspaceId !== null && (!is_string($workspaceId) || $workspaceId === '')) {
-            throw new InvalidArgumentException('Corvo: workspaceId must be a non-empty string or null');
+        if ($workspaceId !== null && (!is_string($workspaceId) || trim($workspaceId) === '')) {
+            throw new InvalidArgumentException('Corvo: workspaceId must not be empty or blank');
         }
 
         return $workspaceId;

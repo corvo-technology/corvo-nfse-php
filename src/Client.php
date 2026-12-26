@@ -87,9 +87,9 @@ final class Client
      *     workspace_id?: string|null,
      *     workspaceId?: string|null
      * } $options `workspace_id` (or `workspaceId`): default `Corvo-Workspace` of every call that takes it.
-     * @param Transport|null $transport internal, used by {@see withWorkspace()}: `$options` are then ignored.
+     * @param Transport|null $transport internal, used by {@see withWorkspace()} and {@see withoutWorkspace()}: `$options` are then ignored.
      *
-     * @throws InvalidArgumentException on missing api key, invalid base URL or empty workspace id.
+     * @throws InvalidArgumentException on missing api key, invalid base URL or empty or blank workspace id.
      */
     public function __construct(array $options = [], ?Transport $transport = null)
     {
@@ -126,13 +126,22 @@ final class Client
     /**
      * A client bound to one workspace: every call that takes the `Corvo-Workspace` header sends
      * `$workspaceId` (a per-call `workspaceId` still wins). It shares the API key and the HTTP client;
-     * this client is not changed. `null` gives a client that sends no header.
+     * this client is not changed. To go back to the workspace of the key, use {@see withoutWorkspace()}.
      *
-     * @throws InvalidArgumentException on an empty id.
+     * @throws InvalidArgumentException on an empty or blank id.
      */
-    public function withWorkspace(?string $workspaceId): self
+    public function withWorkspace(string $workspaceId): self
     {
         return new self(transport: $this->transport->withWorkspace($workspaceId));
+    }
+
+    /**
+     * A client that sends no `Corvo-Workspace` header, so its calls use the workspace of the API key
+     * (a per-call `workspaceId` still wins). This client is not changed.
+     */
+    public function withoutWorkspace(): self
+    {
+        return new self(transport: $this->transport->withoutWorkspace());
     }
 
     /**

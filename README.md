@@ -220,7 +220,7 @@ $usage = $corvo->workspaces->usage();
 $corvo->workspaces->update($workspaceId, ['monthlyLimit' => null]);
 ```
 
-You can also set it on the client: `new Client(['api_key' => '...', 'workspace_id' => $workspaceId])`. Without it, the workspace of the key is used. `workspaces`, `plans` and `health` never send it. Asking for something that belongs to another workspace answers `404`. An empty string throws `InvalidArgumentException`, so a missing id in your database never falls back to your own workspace. Webhook events carry `workspaceId` (`Types\WebhookEvent`).
+You can also set it on the client: `new Client(['api_key' => '...', 'workspace_id' => $workspaceId])`. Without it, the workspace of the key is used. `workspaces`, `plans` and `health` never send it. Asking for something that belongs to another workspace answers `404`. An empty or blank string, in the option, in `withWorkspace()` or in `workspaceId`, throws `InvalidArgumentException` before any request, so a missing id in your database never falls back to your own workspace. `withWorkspace()` does not accept `null`: to go back to the workspace of the key, use `$corvo->withoutWorkspace()`. A per-call `workspaceId: null` means "use the client's". Webhook events carry `workspaceId` (`Types\WebhookEvent`).
 
 ### Issue up to 50 invoices at once
 
