@@ -32,6 +32,8 @@ final readonly class WebhookDelivery
         public ?string $nextRetryAt,
         public ?string $lastError,
         public string $createdAt,
+        /** Only on a delivery to your webhooks for an event of a workspace that uses your plan: that workspace. */
+        public ?string $workspaceId = null,
     ) {
     }
 
@@ -57,6 +59,7 @@ final readonly class WebhookDelivery
             self::wireStr($data, 'nextRetryAt'),
             self::wireStr($data, 'lastError'),
             self::wireStr($data, 'createdAt') ?? '',
+            self::wireStr($data, 'workspaceId'),
         );
     }
 }

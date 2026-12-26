@@ -23,9 +23,9 @@ final class ServiceTaxProfiles
      *
      * @return Result<mixed> list of `ServiceTaxProfile`.
      */
-    public function list(string $companyId, ?string $date = null): Result
+    public function list(string $companyId, ?string $date = null, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', self::path($companyId), query: ['date' => $date]);
+        return $this->http->request('GET', self::path($companyId), query: ['date' => $date], workspaceId: $workspaceId);
     }
 
     /**
@@ -36,9 +36,9 @@ final class ServiceTaxProfiles
      *
      * @return Result<mixed> `ServiceTaxProfile`.
      */
-    public function create(string $companyId, array $params): Result
+    public function create(string $companyId, array $params, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', self::path($companyId), json: $params);
+        return $this->http->request('POST', self::path($companyId), json: $params, workspaceId: $workspaceId);
     }
 
     /**
@@ -48,9 +48,9 @@ final class ServiceTaxProfiles
      *
      * @return Result<mixed> `ServiceTaxProfile`.
      */
-    public function update(string $companyId, string $serviceId, array $params): Result
+    public function update(string $companyId, string $serviceId, array $params, ?string $workspaceId = null): Result
     {
-        return $this->http->request('PATCH', self::path($companyId) . '/' . rawurlencode($serviceId), json: $params);
+        return $this->http->request('PATCH', self::path($companyId) . '/' . rawurlencode($serviceId), json: $params, workspaceId: $workspaceId);
     }
 
     /**
@@ -58,9 +58,9 @@ final class ServiceTaxProfiles
      *
      * @return Result<mixed>
      */
-    public function remove(string $companyId, string $serviceId): Result
+    public function remove(string $companyId, string $serviceId, ?string $workspaceId = null): Result
     {
-        return $this->http->request('DELETE', self::path($companyId) . '/' . rawurlencode($serviceId));
+        return $this->http->request('DELETE', self::path($companyId) . '/' . rawurlencode($serviceId), workspaceId: $workspaceId);
     }
 
     /**
@@ -68,9 +68,9 @@ final class ServiceTaxProfiles
      *
      * @return Result<mixed> `ServiceTaxProfile`.
      */
-    public function approve(string $companyId, string $serviceId): Result
+    public function approve(string $companyId, string $serviceId, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', self::path($companyId) . '/' . rawurlencode($serviceId) . '/approve');
+        return $this->http->request('POST', self::path($companyId) . '/' . rawurlencode($serviceId) . '/approve', workspaceId: $workspaceId);
     }
 
     private static function path(string $companyId): string

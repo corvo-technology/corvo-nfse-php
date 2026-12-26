@@ -21,9 +21,9 @@ final class DpsSequence
      *
      * @return Result<mixed> `DpsSequence`: `{series, lastNumber}`.
      */
-    public function get(string $companyId): Result
+    public function get(string $companyId, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', self::path($companyId));
+        return $this->http->request('GET', self::path($companyId), workspaceId: $workspaceId);
     }
 
     /**
@@ -35,7 +35,7 @@ final class DpsSequence
      *
      * @return Result<mixed> `DpsSequence`.
      */
-    public function set(string $companyId, ?int $lastNumber = null, ?string $series = null): Result
+    public function set(string $companyId, ?int $lastNumber = null, ?string $series = null, ?string $workspaceId = null): Result
     {
         $body = [];
         if ($lastNumber !== null) {
@@ -45,7 +45,7 @@ final class DpsSequence
             $body['series'] = $series;
         }
 
-        return $this->http->request('PUT', self::path($companyId), json: $body !== [] ? $body : null);
+        return $this->http->request('PUT', self::path($companyId), json: $body !== [] ? $body : null, workspaceId: $workspaceId);
     }
 
     /**
@@ -53,9 +53,9 @@ final class DpsSequence
      *
      * @return Result<mixed> `DpsNumberingCheck`: `{series, nextNumber, usedNumbers, suggestedNext, moreMayBeUsed, checkedAt}`.
      */
-    public function check(string $companyId): Result
+    public function check(string $companyId, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', self::path($companyId) . '/check');
+        return $this->http->request('POST', self::path($companyId) . '/check', workspaceId: $workspaceId);
     }
 
     /**
@@ -65,12 +65,13 @@ final class DpsSequence
      *
      * @return Result<mixed> `DpsSequence`.
      */
-    public function confirm(string $companyId, ?int $lastNumber = null): Result
+    public function confirm(string $companyId, ?int $lastNumber = null, ?string $workspaceId = null): Result
     {
         return $this->http->request(
             'POST',
             self::path($companyId) . '/confirm',
             json: $lastNumber !== null ? ['lastNumber' => $lastNumber] : null,
+            workspaceId: $workspaceId,
         );
     }
 

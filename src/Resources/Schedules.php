@@ -28,9 +28,9 @@ final class Schedules
      *
      * @return Result<mixed> array{data: list<mixed>, pagination: array<string, mixed>}
      */
-    public function list(array $params = []): Result
+    public function list(array $params = [], ?string $workspaceId = null): Result
     {
-        return $this->http->list('/schedules', $params, self::plain());
+        return $this->http->list('/schedules', $params, self::plain(), workspaceId: $workspaceId);
     }
 
     /**
@@ -42,9 +42,9 @@ final class Schedules
      *
      * @return \Generator<int, mixed>
      */
-    public function iterate(array $params = []): \Generator
+    public function iterate(array $params = [], ?string $workspaceId = null): \Generator
     {
-        return $this->http->iterate('/schedules', $params, self::plain());
+        return $this->http->iterate('/schedules', $params, self::plain(), workspaceId: $workspaceId);
     }
 
     /**
@@ -52,9 +52,9 @@ final class Schedules
      *
      * @return Result<mixed> `Schedule`.
      */
-    public function get(string $id): Result
+    public function get(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', self::path($id));
+        return $this->http->request('GET', self::path($id), workspaceId: $workspaceId);
     }
 
     /**
@@ -64,9 +64,9 @@ final class Schedules
      *
      * @return Result<mixed> `Schedule`.
      */
-    public function update(string $id, array $params): Result
+    public function update(string $id, array $params, ?string $workspaceId = null): Result
     {
-        return $this->http->request('PATCH', self::path($id), json: $params);
+        return $this->http->request('PATCH', self::path($id), json: $params, workspaceId: $workspaceId);
     }
 
     /**
@@ -74,9 +74,9 @@ final class Schedules
      *
      * @return Result<mixed> `Schedule`.
      */
-    public function pause(string $id): Result
+    public function pause(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', self::path($id) . '/pause');
+        return $this->http->request('POST', self::path($id) . '/pause', workspaceId: $workspaceId);
     }
 
     /**
@@ -84,9 +84,9 @@ final class Schedules
      *
      * @return Result<mixed> `Schedule`.
      */
-    public function resume(string $id): Result
+    public function resume(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', self::path($id) . '/resume');
+        return $this->http->request('POST', self::path($id) . '/resume', workspaceId: $workspaceId);
     }
 
     /**
@@ -94,9 +94,9 @@ final class Schedules
      *
      * @return Result<mixed> `Schedule`.
      */
-    public function cancel(string $id): Result
+    public function cancel(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', self::path($id) . '/cancel');
+        return $this->http->request('POST', self::path($id) . '/cancel', workspaceId: $workspaceId);
     }
 
     /**
@@ -106,9 +106,9 @@ final class Schedules
      *
      * @return Result<mixed> array{data: list<mixed>, pagination: array<string, mixed>}
      */
-    public function listRuns(string $id, array $params = []): Result
+    public function listRuns(string $id, array $params = [], ?string $workspaceId = null): Result
     {
-        return $this->http->list(self::path($id) . '/runs', $params, self::plain());
+        return $this->http->list(self::path($id) . '/runs', $params, self::plain(), workspaceId: $workspaceId);
     }
 
     private static function path(string $id): string

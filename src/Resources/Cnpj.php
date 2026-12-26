@@ -23,8 +23,8 @@ final class Cnpj
      * @return Result<mixed> `CnpjProfile`: active, address, legalName, mei, municipalityCode,
      *         simples, situation, tradeName.
      */
-    public function lookup(string $cnpj): Result
+    public function lookup(string $cnpj, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', '/cnpj/' . rawurlencode($cnpj));
+        return $this->http->request('GET', '/cnpj/' . rawurlencode($cnpj), workspaceId: $workspaceId);
     }
 }

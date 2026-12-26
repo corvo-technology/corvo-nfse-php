@@ -19,7 +19,7 @@ final readonly class CreditTransaction
         public string $type,
         public float $amount,
         public ?string $description,
-        /** `subscription`, `avulso` or `bonus`. */
+        /** `subscription`, `avulso`, `bonus` or `shared`. */
         public ?string $source,
         public ?int $amountBrlCents,
         public ?int $unitPriceCentsApplied,

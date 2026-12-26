@@ -24,9 +24,9 @@ final class Customers
      *
      * @return Result<mixed> array{data: list<mixed>, pagination: array<string, mixed>}
      */
-    public function search(array $params = []): Result
+    public function search(array $params = [], ?string $workspaceId = null): Result
     {
-        return $this->http->list('/customers', $params, self::plain());
+        return $this->http->list('/customers', $params, self::plain(), workspaceId: $workspaceId);
     }
 
     /**
@@ -38,9 +38,9 @@ final class Customers
      *
      * @return \Generator<int, mixed>
      */
-    public function iterate(array $params = []): \Generator
+    public function iterate(array $params = [], ?string $workspaceId = null): \Generator
     {
-        return $this->http->iterate('/customers', $params, self::plain());
+        return $this->http->iterate('/customers', $params, self::plain(), workspaceId: $workspaceId);
     }
 
     /**
@@ -49,9 +49,9 @@ final class Customers
      *
      * @return Result<mixed> `SavedCustomer`.
      */
-    public function get(string $taxId): Result
+    public function get(string $taxId, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', '/customers/' . rawurlencode($taxId));
+        return $this->http->request('GET', '/customers/' . rawurlencode($taxId), workspaceId: $workspaceId);
     }
 
     /**
@@ -61,9 +61,9 @@ final class Customers
      *
      * @return Result<mixed> `SavedCustomer`.
      */
-    public function update(string $taxId, array $params): Result
+    public function update(string $taxId, array $params, ?string $workspaceId = null): Result
     {
-        return $this->http->request('PATCH', '/customers/' . rawurlencode($taxId), json: $params);
+        return $this->http->request('PATCH', '/customers/' . rawurlencode($taxId), json: $params, workspaceId: $workspaceId);
     }
 
     /**
@@ -71,9 +71,9 @@ final class Customers
      *
      * @return Result<mixed>
      */
-    public function remove(string $taxId): Result
+    public function remove(string $taxId, ?string $workspaceId = null): Result
     {
-        return $this->http->request('DELETE', '/customers/' . rawurlencode($taxId));
+        return $this->http->request('DELETE', '/customers/' . rawurlencode($taxId), workspaceId: $workspaceId);
     }
 
     /** @return \Closure(mixed): mixed */

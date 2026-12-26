@@ -33,6 +33,7 @@ final class Transport
     private string $prefix;
     private float $timeout;
     private bool $allowInsecureHttp;
+    private ?string $workspaceId = null;
 
     /**
      * @param array{
@@ -41,7 +42,9 @@ final class Transport
      *     prefix?: string|null,
      *     timeout?: float|int|null,
      *     allow_insecure_http?: bool|null,
-     *     http_client?: ClientInterface|null
+     *     http_client?: ClientInterface|null,
+     *     workspace_id?: string|null,
+     *     workspaceId?: string|null
      * } $options
      */
     public function __construct(array $options)
@@ -63,11 +66,26 @@ final class Transport
         $this->allowInsecureHttp = (bool) ($options['allow_insecure_http'] ?? false);
 
         $this->validateBaseUrl($baseUrl);
+        $this->workspaceId = self::workspace($options['workspace_id'] ?? $options['workspaceId'] ?? null);
 
         $this->client = $options['http_client'] ?? new GuzzleClient([
             'http_errors' => false,
             'timeout' => $this->timeout,
         ]);
+    }
+
+    /**
+     * A transport that sends `Corvo-Workspace: $workspaceId` by default (`null`: no header). It shares
+     * the API key and the HTTP client with this one, which is not changed.
+     *
+     * @throws InvalidArgumentException on an empty id.
+     */
+    public function withWorkspace(?string $workspaceId): self
+    {
+        $copy = clone $this;
+        $copy->workspaceId = self::workspace($workspaceId);
+
+        return $copy;
     }
 
     /**
@@ -86,8 +104,9 @@ final class Transport
         ?array $query = null,
         ?string $idempotencyKey = null,
         string $unwrap = self::UNWRAP_DATA,
+        ?string $workspaceId = null,
     ): Result {
-        return $this->requestAsync($method, $path, $json, $query, $idempotencyKey, $unwrap)->wait();
+        return $this->requestAsync($method, $path, $json, $query, $idempotencyKey, $unwrap, $workspaceId)->wait();
     }
 
     /**
@@ -104,12 +123,15 @@ final class Transport
         ?array $query = null,
         ?string $idempotencyKey = null,
         string $unwrap = self::UNWRAP_DATA,
+        ?string $workspaceId = null,
     ): PromiseInterface {
+        $workspaceId = $this->workspaceFor($path, $workspaceId);
+
         try {
             $promise = $this->client->requestAsync(
                 $method,
                 $this->buildUrl($path, $query),
-                $this->buildOptions($json, $idempotencyKey),
+                $this->buildOptions($json, $idempotencyKey, workspaceId: $workspaceId),
             );
         } catch (\Throwable $throwable) {
             return Create::promiseFor(new Result(null, $this->transportError($throwable)));
@@ -135,12 +157,15 @@ final class Transport
         array $multipart,
         ?array $query = null,
         string $unwrap = self::UNWRAP_DATA,
+        ?string $workspaceId = null,
     ): Result {
+        $workspaceId = $this->workspaceFor($path, $workspaceId);
+
         try {
             $promise = $this->client->requestAsync(
                 $method,
                 $this->buildUrl($path, $query),
-                $this->buildOptions(null, null, $multipart),
+                $this->buildOptions(null, null, $multipart, $workspaceId),
             );
         } catch (\Throwable $throwable) {
             return new Result(null, $this->transportError($throwable));
@@ -159,11 +184,13 @@ final class Transport
      *
      * @return Result<mixed>
      */
-    public function requestRaw(string $method, string $path, ?array $query = null): Result
+    public function requestRaw(string $method, string $path, ?array $query = null, ?string $workspaceId = null): Result
     {
+        $workspaceId = $this->workspaceFor($path, $workspaceId);
+
         try {
             $response = $this->client
-                ->requestAsync($method, $this->buildUrl($path, $query), $this->buildOptions(null, null))
+                ->requestAsync($method, $this->buildUrl($path, $query), $this->buildOptions(null, null, workspaceId: $workspaceId))
                 ->wait();
         } catch (RequestException $exception) {
             if ($exception->getResponse() !== null) {
@@ -209,9 +236,9 @@ final class Transport
      *
      * @return Result<mixed> array{data: list<mixed>, pagination: array<string, mixed>}
      */
-    public function list(string $path, ?array $query, callable $mapItem): Result
+    public function list(string $path, ?array $query, callable $mapItem, ?string $workspaceId = null): Result
     {
-        $result = $this->request('GET', $path, query: $query, unwrap: self::UNWRAP_NONE);
+        $result = $this->request('GET', $path, query: $query, unwrap: self::UNWRAP_NONE, workspaceId: $workspaceId);
         if ($result->error !== null) {
             return $result;
         }
@@ -236,7 +263,7 @@ final class Transport
      *
      * @return \Generator<int, mixed>
      */
-    public function iterate(string $path, array $query, callable $mapItem): \Generator
+    public function iterate(string $path, array $query, callable $mapItem, ?string $workspaceId = null): \Generator
     {
         $cursor = $query['cursor'] ?? null;
 
@@ -244,7 +271,7 @@ final class Transport
             $pageQuery = $query;
             $pageQuery['cursor'] = $cursor;
 
-            $page = $this->list($path, $pageQuery, $mapItem);
+            $page = $this->list($path, $pageQuery, $mapItem, $workspaceId);
             if ($page->error !== null) {
                 throw $page->error;
             }
@@ -265,6 +292,31 @@ final class Transport
             }
             $cursor = $next;
         }
+    }
+
+    /**
+     * The `Corvo-Workspace` of one request: the per-call id, else the default. Never on the routes whose
+     * contract does not take the header (the API answers 400 on `/workspaces*`).
+     */
+    private function workspaceFor(string $path, ?string $perCall): ?string
+    {
+        if (preg_match('#^/?(workspaces|plans|health)(/|$)#', $path) === 1) {
+            return null;
+        }
+
+        return self::workspace($perCall) ?? $this->workspaceId;
+    }
+
+    /**
+     * An empty id is refused: sending no header would act on the workspace of the key instead.
+     */
+    private static function workspace(mixed $workspaceId): ?string
+    {
+        if ($workspaceId !== null && (!is_string($workspaceId) || $workspaceId === '')) {
+            throw new InvalidArgumentException('Corvo: workspaceId must be a non-empty string or null');
+        }
+
+        return $workspaceId;
     }
 
     /**
@@ -297,8 +349,12 @@ final class Transport
      *
      * @return array<string, mixed>
      */
-    private function buildOptions(?array $json, ?string $idempotencyKey, ?array $multipart = null): array
-    {
+    private function buildOptions(
+        ?array $json,
+        ?string $idempotencyKey,
+        ?array $multipart = null,
+        ?string $workspaceId = null,
+    ): array {
         $headers = [
             'X-API-Key' => $this->apiKey,
             'Accept' => 'application/json',
@@ -306,6 +362,9 @@ final class Transport
         ];
         if ($idempotencyKey !== null && $idempotencyKey !== '') {
             $headers['Idempotency-Key'] = $idempotencyKey;
+        }
+        if ($workspaceId !== null) {
+            $headers['Corvo-Workspace'] = $workspaceId;
         }
 
         $options = [

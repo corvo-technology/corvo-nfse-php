@@ -49,13 +49,14 @@ final class Invoices
      *         the `Schedule` that was created (snake_case fields, `kind` and `anchor_on`; see
      *         {@see \CorvoNfse\Types\Schedule::isSchedule()}). Follow its runs with `schedules->listRuns()`.
      */
-    public function create(array $params, ?string $idempotencyKey = null): Result
+    public function create(array $params, ?string $idempotencyKey = null, ?string $workspaceId = null): Result
     {
         return $this->http->request(
             'POST',
             '/invoices',
             json: $params,
             idempotencyKey: $idempotencyKey,
+            workspaceId: $workspaceId,
         );
     }
 
@@ -74,9 +75,9 @@ final class Invoices
      *         index: int, status: string, replayed?: true, invoice?: array<string, mixed>,
      *         error?: array{code: string, message: string, details?: mixed}}>}
      */
-    public function createBatch(array $invoices): Result
+    public function createBatch(array $invoices, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', '/invoices/batches', json: ['invoices' => $invoices]);
+        return $this->http->request('POST', '/invoices/batches', json: ['invoices' => $invoices], workspaceId: $workspaceId);
     }
 
     /**
@@ -93,9 +94,9 @@ final class Invoices
      *
      * @return Result<mixed>
      */
-    public function calculate(array $params): Result
+    public function calculate(array $params, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', '/invoices/calculate', json: $params);
+        return $this->http->request('POST', '/invoices/calculate', json: $params, workspaceId: $workspaceId);
     }
 
     /**
@@ -103,9 +104,9 @@ final class Invoices
      *
      * @return Result<mixed>
      */
-    public function get(string $id): Result
+    public function get(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', '/invoices/' . rawurlencode($id));
+        return $this->http->request('GET', '/invoices/' . rawurlencode($id), workspaceId: $workspaceId);
     }
 
     /**
@@ -117,9 +118,9 @@ final class Invoices
      *
      * @return Result<mixed> an `Invoice` or a `Nfe`, by `type`.
      */
-    public function getByExternalId(string $externalId): Result
+    public function getByExternalId(string $externalId, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', '/invoices/external/' . rawurlencode($externalId));
+        return $this->http->request('GET', '/invoices/external/' . rawurlencode($externalId), workspaceId: $workspaceId);
     }
 
     /**
@@ -146,9 +147,9 @@ final class Invoices
      *
      * @return Result<mixed> array{data: list<mixed>, pagination: array<string, mixed>}
      */
-    public function list(array $params = []): Result
+    public function list(array $params = [], ?string $workspaceId = null): Result
     {
-        return $this->http->list('/invoices', $params, self::plain());
+        return $this->http->list('/invoices', $params, self::plain(), workspaceId: $workspaceId);
     }
 
     /**
@@ -160,9 +161,9 @@ final class Invoices
      *
      * @return \Generator<int, mixed>
      */
-    public function iterate(array $params = []): \Generator
+    public function iterate(array $params = [], ?string $workspaceId = null): \Generator
     {
-        return $this->http->iterate('/invoices', $params, self::plain());
+        return $this->http->iterate('/invoices', $params, self::plain(), workspaceId: $workspaceId);
     }
 
     /**
@@ -172,12 +173,13 @@ final class Invoices
      *
      * @return Result<mixed> array{data: list<mixed>, pagination: array<string, mixed>}
      */
-    public function events(string $id, array $params = []): Result
+    public function events(string $id, array $params = [], ?string $workspaceId = null): Result
     {
         return $this->http->list(
             '/invoices/' . rawurlencode($id) . '/events',
             $params,
             self::plain(),
+            workspaceId: $workspaceId,
         );
     }
 
@@ -188,12 +190,13 @@ final class Invoices
      *
      * @return Result<mixed>
      */
-    public function pdf(string $id, ?string $layout = null): Result
+    public function pdf(string $id, ?string $layout = null, ?string $workspaceId = null): Result
     {
         return $this->http->requestRaw(
             'GET',
             '/invoices/' . rawurlencode($id) . '/pdf',
             $layout !== null ? ['layout' => $layout] : null,
+            workspaceId: $workspaceId,
         );
     }
 
@@ -202,9 +205,9 @@ final class Invoices
      *
      * @return Result<mixed>
      */
-    public function xml(string $id): Result
+    public function xml(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->requestRaw('GET', '/invoices/' . rawurlencode($id) . '/xml');
+        return $this->http->requestRaw('GET', '/invoices/' . rawurlencode($id) . '/xml', workspaceId: $workspaceId);
     }
 
     /**
@@ -212,7 +215,7 @@ final class Invoices
      *
      * @return Result<mixed>
      */
-    public function downloadUrl(string $id, string $format): Result
+    public function downloadUrl(string $id, string $format, ?string $workspaceId = null): Result
     {
         if ($format !== 'pdf' && $format !== 'xml') {
             throw new InvalidArgumentException('Corvo: format must be "pdf" or "xml", got: ' . $format);
@@ -222,6 +225,7 @@ final class Invoices
             'POST',
             '/invoices/' . rawurlencode($id) . '/download-url',
             json: ['format' => $format],
+            workspaceId: $workspaceId,
         );
     }
 
@@ -233,13 +237,14 @@ final class Invoices
      *
      * @return Result<mixed> `InvoiceEmailRequest`: `{emailId, status}`.
      */
-    public function sendEmail(string $id, ?string $idempotencyKey = null, ?string $email = null): Result
+    public function sendEmail(string $id, ?string $idempotencyKey = null, ?string $email = null, ?string $workspaceId = null): Result
     {
         return $this->http->request(
             'POST',
             '/invoices/' . rawurlencode($id) . '/email',
             json: $email !== null ? ['email' => $email] : null,
             idempotencyKey: $idempotencyKey,
+            workspaceId: $workspaceId,
         );
     }
 
@@ -253,13 +258,14 @@ final class Invoices
      *
      * @return Result<mixed> `Invoice`.
      */
-    public function substitute(string $id, array $params, ?string $idempotencyKey = null): Result
+    public function substitute(string $id, array $params, ?string $idempotencyKey = null, ?string $workspaceId = null): Result
     {
         return $this->http->request(
             'POST',
             '/invoices/' . rawurlencode($id) . '/substitute',
             json: $params,
             idempotencyKey: $idempotencyKey,
+            workspaceId: $workspaceId,
         );
     }
 
@@ -270,9 +276,9 @@ final class Invoices
      *
      * @return Result<mixed> `InvoiceOverview`.
      */
-    public function overview(?string $period = null): Result
+    public function overview(?string $period = null, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', '/invoices/overview', query: ['period' => $period]);
+        return $this->http->request('GET', '/invoices/overview', query: ['period' => $period], workspaceId: $workspaceId);
     }
 
     /**
@@ -283,7 +289,7 @@ final class Invoices
      *
      * @return Result<mixed> `{results: list<{id, outcome: accepted|skipped, reason?}>}`.
      */
-    public function review(string $action, array $invoiceIds): Result
+    public function review(string $action, array $invoiceIds, ?string $workspaceId = null): Result
     {
         if ($action !== 'retry' && $action !== 'discard') {
             throw new InvalidArgumentException('Corvo: action must be "retry" or "discard", got: ' . $action);
@@ -293,6 +299,7 @@ final class Invoices
             'POST',
             '/invoices/review',
             json: ['action' => $action, 'invoiceIds' => array_values($invoiceIds)],
+            workspaceId: $workspaceId,
         );
     }
 
@@ -310,14 +317,14 @@ final class Invoices
      *
      * @return Result<mixed>
      */
-    public function cancel(string $id, string $reason, ?string $description = null): Result
+    public function cancel(string $id, string $reason, ?string $description = null, ?string $workspaceId = null): Result
     {
         $body = ['reason' => $reason];
         if ($description !== null) {
             $body['description'] = $description;
         }
 
-        return $this->http->request('POST', '/invoices/' . rawurlencode($id) . '/cancel', json: $body);
+        return $this->http->request('POST', '/invoices/' . rawurlencode($id) . '/cancel', json: $body, workspaceId: $workspaceId);
     }
 
     /**
@@ -329,13 +336,14 @@ final class Invoices
      *
      * @return Result<mixed> `NfeValidation`: `{valid, accessKeyPreview, xml?}`.
      */
-    public function validate(array $params, bool $includeXml = false): Result
+    public function validate(array $params, bool $includeXml = false, ?string $workspaceId = null): Result
     {
         return $this->http->request(
             'POST',
             '/invoices/validate',
             query: $includeXml ? ['includeXml' => 'true'] : null,
             json: $params,
+            workspaceId: $workspaceId,
         );
     }
 
@@ -350,12 +358,13 @@ final class Invoices
      *
      * @return Result<mixed> a `Nfe`.
      */
-    public function cancelNfe(string $id, string $justification): Result
+    public function cancelNfe(string $id, string $justification, ?string $workspaceId = null): Result
     {
         return $this->http->request(
             'POST',
             '/invoices/' . rawurlencode($id) . '/cancel',
             json: ['justification' => $justification],
+            workspaceId: $workspaceId,
         );
     }
 
@@ -367,12 +376,13 @@ final class Invoices
      *
      * @return Result<mixed> `NfeEvent`.
      */
-    public function correct(string $id, string $correction): Result
+    public function correct(string $id, string $correction, ?string $workspaceId = null): Result
     {
         return $this->http->request(
             'POST',
             '/invoices/' . rawurlencode($id) . '/corrections',
             json: ['correction' => $correction],
+            workspaceId: $workspaceId,
         );
     }
 
@@ -383,9 +393,9 @@ final class Invoices
      *
      * @return Result<mixed> `NfeAccepted`.
      */
-    public function resubmit(string $id, array $params): Result
+    public function resubmit(string $id, array $params, ?string $workspaceId = null): Result
     {
-        return $this->http->request('PUT', '/invoices/' . rawurlencode($id), json: $params);
+        return $this->http->request('PUT', '/invoices/' . rawurlencode($id), json: $params, workspaceId: $workspaceId);
     }
 
     /**
@@ -393,9 +403,9 @@ final class Invoices
      *
      * @return Result<mixed> a `Nfe` with `status: "discarded"`.
      */
-    public function discard(string $id): Result
+    public function discard(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', '/invoices/' . rawurlencode($id) . '/discard');
+        return $this->http->request('POST', '/invoices/' . rawurlencode($id) . '/discard', workspaceId: $workspaceId);
     }
 
     /**
@@ -403,9 +413,9 @@ final class Invoices
      *
      * @return Result<mixed> a `Nfe`.
      */
-    public function sync(string $id): Result
+    public function sync(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', '/invoices/' . rawurlencode($id) . '/sync');
+        return $this->http->request('POST', '/invoices/' . rawurlencode($id) . '/sync', workspaceId: $workspaceId);
     }
 
     /**
@@ -415,12 +425,13 @@ final class Invoices
      *
      * @return Result<mixed> list of `NfeNumberGap`: `{companyId, series, start, end}`.
      */
-    public function numberGaps(string $type, ?string $companyId = null): Result
+    public function numberGaps(string $type, ?string $companyId = null, ?string $workspaceId = null): Result
     {
         return $this->http->request(
             'GET',
             '/invoices/number-gaps',
             query: ['type' => self::nfeType($type), 'companyId' => $companyId],
+            workspaceId: $workspaceId,
         );
     }
 
@@ -433,13 +444,14 @@ final class Invoices
      *
      * @return Result<mixed> `NfeInutilization` (`pending`, then `homologada` or `rejected`).
      */
-    public function createInutilization(array $params, ?string $idempotencyKey = null): Result
+    public function createInutilization(array $params, ?string $idempotencyKey = null, ?string $workspaceId = null): Result
     {
         return $this->http->request(
             'POST',
             '/invoices/inutilizations',
             json: $params,
             idempotencyKey: $idempotencyKey,
+            workspaceId: $workspaceId,
         );
     }
 
@@ -451,9 +463,9 @@ final class Invoices
      *
      * @return Result<mixed> array{data: list<mixed>, pagination: array<string, mixed>}
      */
-    public function listInutilizations(array $params): Result
+    public function listInutilizations(array $params, ?string $workspaceId = null): Result
     {
-        return $this->http->list('/invoices/inutilizations', $params, self::plain());
+        return $this->http->list('/invoices/inutilizations', $params, self::plain(), workspaceId: $workspaceId);
     }
 
     private static function nfeType(string $type): string

@@ -22,9 +22,9 @@ final class IntegrationConnections
      *
      * @return Result<mixed> list of `IntegrationConnection`.
      */
-    public function list(): Result
+    public function list(?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', '/integrations/connections');
+        return $this->http->request('GET', '/integrations/connections', workspaceId: $workspaceId);
     }
 
     /**
@@ -34,9 +34,9 @@ final class IntegrationConnections
      *
      * @return Result<mixed> `IntegrationConnectionCreated`: the connection plus `secrets`.
      */
-    public function create(array $params): Result
+    public function create(array $params, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', '/integrations/connections', json: $params);
+        return $this->http->request('POST', '/integrations/connections', json: $params, workspaceId: $workspaceId);
     }
 
     /**
@@ -44,9 +44,9 @@ final class IntegrationConnections
      *
      * @return Result<mixed> `IntegrationConnection`.
      */
-    public function get(string $id): Result
+    public function get(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', self::path($id));
+        return $this->http->request('GET', self::path($id), workspaceId: $workspaceId);
     }
 
     /**
@@ -54,9 +54,9 @@ final class IntegrationConnections
      *
      * @return Result<mixed> `IntegrationConnection`.
      */
-    public function validate(string $id): Result
+    public function validate(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', self::path($id) . '/validate');
+        return $this->http->request('POST', self::path($id) . '/validate', workspaceId: $workspaceId);
     }
 
     /**
@@ -66,9 +66,9 @@ final class IntegrationConnections
      *
      * @return Result<mixed> `IntegrationConnection`.
      */
-    public function updateCredentials(string $id, array $credentials): Result
+    public function updateCredentials(string $id, array $credentials, ?string $workspaceId = null): Result
     {
-        return $this->http->request('PUT', self::path($id) . '/credentials', json: ['credentials' => $credentials]);
+        return $this->http->request('PUT', self::path($id) . '/credentials', json: ['credentials' => $credentials], workspaceId: $workspaceId);
     }
 
     /**
@@ -76,9 +76,9 @@ final class IntegrationConnections
      *
      * @return Result<mixed> `IntegrationConnection`.
      */
-    public function activate(string $id): Result
+    public function activate(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', self::path($id) . '/activate');
+        return $this->http->request('POST', self::path($id) . '/activate', workspaceId: $workspaceId);
     }
 
     /**
@@ -86,9 +86,9 @@ final class IntegrationConnections
      *
      * @return Result<mixed> `IntegrationConnection`.
      */
-    public function pause(string $id): Result
+    public function pause(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', self::path($id) . '/pause');
+        return $this->http->request('POST', self::path($id) . '/pause', workspaceId: $workspaceId);
     }
 
     /**
@@ -96,9 +96,9 @@ final class IntegrationConnections
      *
      * @return Result<mixed> `IntegrationConnection`.
      */
-    public function disconnect(string $id): Result
+    public function disconnect(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', self::path($id) . '/disconnect');
+        return $this->http->request('POST', self::path($id) . '/disconnect', workspaceId: $workspaceId);
     }
 
     /**
@@ -106,9 +106,9 @@ final class IntegrationConnections
      *
      * @return Result<mixed> list of `IntegrationRule`.
      */
-    public function listRules(string $id): Result
+    public function listRules(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', self::path($id) . '/rules');
+        return $this->http->request('GET', self::path($id) . '/rules', workspaceId: $workspaceId);
     }
 
     /**
@@ -118,9 +118,9 @@ final class IntegrationConnections
      *
      * @return Result<mixed> list of `IntegrationRule`.
      */
-    public function replaceRules(string $id, array $rules): Result
+    public function replaceRules(string $id, array $rules, ?string $workspaceId = null): Result
     {
-        return $this->http->request('PUT', self::path($id) . '/rules', json: ['rules' => $rules]);
+        return $this->http->request('PUT', self::path($id) . '/rules', json: ['rules' => $rules], workspaceId: $workspaceId);
     }
 
     /**
@@ -128,9 +128,9 @@ final class IntegrationConnections
      *
      * @return Result<mixed> list of `IntegrationEvent`.
      */
-    public function listEvents(string $id, ?int $limit = null): Result
+    public function listEvents(string $id, ?int $limit = null, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', self::path($id) . '/events', query: ['limit' => $limit]);
+        return $this->http->request('GET', self::path($id) . '/events', query: ['limit' => $limit], workspaceId: $workspaceId);
     }
 
     /**
@@ -138,9 +138,9 @@ final class IntegrationConnections
      *
      * @return Result<mixed> list of `IntegrationOperation`.
      */
-    public function listOperations(string $id, ?int $limit = null): Result
+    public function listOperations(string $id, ?int $limit = null, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', self::path($id) . '/operations', query: ['limit' => $limit]);
+        return $this->http->request('GET', self::path($id) . '/operations', query: ['limit' => $limit], workspaceId: $workspaceId);
     }
 
     private static function path(string $id): string

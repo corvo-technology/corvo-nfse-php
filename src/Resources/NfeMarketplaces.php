@@ -21,9 +21,9 @@ final class NfeMarketplaces
      *
      * @return Result<mixed> list of `NfeMarketplace`.
      */
-    public function list(string $companyId): Result
+    public function list(string $companyId, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', self::path($companyId));
+        return $this->http->request('GET', self::path($companyId), workspaceId: $workspaceId);
     }
 
     /**
@@ -35,9 +35,9 @@ final class NfeMarketplaces
      *
      * @return Result<mixed> `NfeMarketplace`.
      */
-    public function save(string $companyId, array $params): Result
+    public function save(string $companyId, array $params, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', self::path($companyId), json: $params);
+        return $this->http->request('POST', self::path($companyId), json: $params, workspaceId: $workspaceId);
     }
 
     /**
@@ -45,9 +45,9 @@ final class NfeMarketplaces
      *
      * @return Result<mixed>
      */
-    public function remove(string $companyId, string $marketplaceId): Result
+    public function remove(string $companyId, string $marketplaceId, ?string $workspaceId = null): Result
     {
-        return $this->http->request('DELETE', self::path($companyId) . '/' . rawurlencode($marketplaceId));
+        return $this->http->request('DELETE', self::path($companyId) . '/' . rawurlencode($marketplaceId), workspaceId: $workspaceId);
     }
 
     private static function path(string $companyId): string

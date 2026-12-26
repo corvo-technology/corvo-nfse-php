@@ -23,9 +23,9 @@ final class ServiceFavorites
      *
      * @return Result<mixed> list of `ServiceFavorite`.
      */
-    public function list(string $companyId, ?string $kind = null): Result
+    public function list(string $companyId, ?string $kind = null, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', self::path($companyId), query: ['kind' => $kind]);
+        return $this->http->request('GET', self::path($companyId), query: ['kind' => $kind], workspaceId: $workspaceId);
     }
 
     /**
@@ -37,9 +37,9 @@ final class ServiceFavorites
      *
      * @return Result<mixed> `ServiceFavorite`.
      */
-    public function create(string $companyId, array $params): Result
+    public function create(string $companyId, array $params, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', self::path($companyId), json: $params);
+        return $this->http->request('POST', self::path($companyId), json: $params, workspaceId: $workspaceId);
     }
 
     /**
@@ -47,9 +47,9 @@ final class ServiceFavorites
      *
      * @return Result<mixed>
      */
-    public function remove(string $companyId, string $favoriteId): Result
+    public function remove(string $companyId, string $favoriteId, ?string $workspaceId = null): Result
     {
-        return $this->http->request('DELETE', self::path($companyId) . '/' . rawurlencode($favoriteId));
+        return $this->http->request('DELETE', self::path($companyId) . '/' . rawurlencode($favoriteId), workspaceId: $workspaceId);
     }
 
     private static function path(string $companyId): string

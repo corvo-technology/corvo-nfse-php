@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.0
+
+Follows the public API contract 0.7.0 ([openapi.json](https://corvo.tech/openapi.json), 128 operations): workspaces, one for each company or client of your system, all using your plan. No method was removed or renamed, and a client without a workspace sends the same requests as before.
+
+### Added
+
+- `workspaces->create/list/iterate/get/update/usage`. `create` needs an active paid plan and never creates an API key. In `update`, leave `monthlyLimit` out to keep it, send `null` to remove it.
+- The `Corvo-Workspace` header: the client option `workspace_id` (or `workspaceId`), `Client::withWorkspace($id)` and an optional last argument `workspaceId` on every method whose operation takes the header. `workspaces`, `plans` and `health` never send it. An empty string throws `InvalidArgumentException`.
+- Types: `Workspace`, `WorkspaceUsageReport`, `WebhookEvent` (with `workspaceId`).
+- Fields: `WebhookDelivery` (`workspaceId`), `QuotaStatus` (`shared`, and the reason `workspace_limit_reached`). `CreditTransaction::$source` can be `shared`.
+- Error codes, passed through like every other: `ERROR_WORKSPACE_NOT_FOUND`, `ERROR_WORKSPACE_KEY_NOT_ALLOWED`, `ERROR_WORKSPACE_HEADER_NOT_ALLOWED`, `ERROR_WORKSPACE_PLAN_REQUIRED`, `ERROR_WORKSPACE_PLAN_SHARED`, `ERROR_WORKSPACE_EXTERNAL_ID_TAKEN`, `ERROR_WORKSPACE_PENDING_DELETION`, `ERROR_WORKSPACE_SHARING_UNAVAILABLE`, `ERROR_WORKSPACE_LIMIT_REACHED` and `ERROR_ACCOUNT_DELETION_PENDING`.
+
+### Changed (compatible)
+
+- Resource and `Transport` methods, and the constructors of `Client`, `QuotaStatus` and `WebhookDelivery`, gained an optional last parameter.
+
 ## 0.6.0
 
 Follows the public API contract 0.6.0 ([openapi.json](https://corvo.tech/openapi.json), 123 operations), which includes 0.5.0 and the additions not yet versioned. There is no 0.5.0 of the SDK. No method was removed or renamed, and new parameters are optional and last.

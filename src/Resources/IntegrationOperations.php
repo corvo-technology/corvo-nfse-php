@@ -23,12 +23,13 @@ final class IntegrationOperations
      *
      * @return Result<mixed> list of `IntegrationOperation` (no pagination).
      */
-    public function listPending(?string $environment = null, ?int $limit = null): Result
+    public function listPending(?string $environment = null, ?int $limit = null, ?string $workspaceId = null): Result
     {
         return $this->http->request(
             'GET',
             '/integrations/operations',
             query: ['environment' => $environment, 'limit' => $limit],
+            workspaceId: $workspaceId,
         );
     }
 
@@ -37,9 +38,9 @@ final class IntegrationOperations
      *
      * @return Result<mixed> `IntegrationOperationDetail`.
      */
-    public function get(string $id): Result
+    public function get(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', self::path($id));
+        return $this->http->request('GET', self::path($id), workspaceId: $workspaceId);
     }
 
     /**
@@ -49,9 +50,9 @@ final class IntegrationOperations
      *
      * @return Result<mixed> `IntegrationOperation`.
      */
-    public function ignore(string $id, string $reason): Result
+    public function ignore(string $id, string $reason, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', self::path($id) . '/ignore', json: ['reason' => $reason]);
+        return $this->http->request('POST', self::path($id) . '/ignore', json: ['reason' => $reason], workspaceId: $workspaceId);
     }
 
     /**
@@ -61,9 +62,9 @@ final class IntegrationOperations
      *
      * @return Result<mixed> `{operation, outcome}`; `outcome` is an `IntegrationOperationRetry`.
      */
-    public function resolve(string $id, array $params = []): Result
+    public function resolve(string $id, array $params = [], ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', self::path($id) . '/resolve', json: $params);
+        return $this->http->request('POST', self::path($id) . '/resolve', json: $params, workspaceId: $workspaceId);
     }
 
     /**
@@ -73,9 +74,9 @@ final class IntegrationOperations
      *
      * @return Result<mixed> `IntegrationOperation`.
      */
-    public function completeCustomer(string $id, array $params): Result
+    public function completeCustomer(string $id, array $params, ?string $workspaceId = null): Result
     {
-        return $this->http->request('PATCH', self::path($id) . '/customer', json: $params);
+        return $this->http->request('PATCH', self::path($id) . '/customer', json: $params, workspaceId: $workspaceId);
     }
 
     /**
@@ -83,9 +84,9 @@ final class IntegrationOperations
      *
      * @return Result<mixed> `IntegrationOperationRetry`: `{state, operationId, lastError}`.
      */
-    public function retry(string $id): Result
+    public function retry(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', self::path($id) . '/retry');
+        return $this->http->request('POST', self::path($id) . '/retry', workspaceId: $workspaceId);
     }
 
     private static function path(string $id): string

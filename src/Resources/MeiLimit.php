@@ -23,9 +23,9 @@ final class MeiLimit
      *
      * @return Result<mixed> `MeiLimit`; only `applicable` and `year` when the company is not a MEI.
      */
-    public function get(string $companyId, ?int $year = null): Result
+    public function get(string $companyId, ?int $year = null, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', self::path($companyId), query: ['year' => $year]);
+        return $this->http->request('GET', self::path($companyId), query: ['year' => $year], workspaceId: $workspaceId);
     }
 
     /**
@@ -35,12 +35,13 @@ final class MeiLimit
      *
      * @return Result<mixed> `MeiLimit`.
      */
-    public function setManualRevenue(string $companyId, int $year, float $amount): Result
+    public function setManualRevenue(string $companyId, int $year, float $amount, ?string $workspaceId = null): Result
     {
         return $this->http->request(
             'PUT',
             self::path($companyId) . '/manual-revenue',
             json: ['year' => $year, 'amount' => $amount],
+            workspaceId: $workspaceId,
         );
     }
 

@@ -27,7 +27,7 @@ final class Imports
      *
      * @return Result<mixed> `ImportStart`: `{id, status, duplicate_of}`.
      */
-    public function start(string $file, ?string $companyId = null, ?string $fileName = null): Result
+    public function start(string $file, ?string $companyId = null, ?string $fileName = null, ?string $workspaceId = null): Result
     {
         $parts = [];
         if ($companyId !== null) {
@@ -39,7 +39,7 @@ final class Imports
             'filename' => $fileName ?? 'import.csv',
         ];
 
-        return $this->http->requestMultipart('POST', '/imports', $parts);
+        return $this->http->requestMultipart('POST', '/imports', $parts, workspaceId: $workspaceId);
     }
 
     /**
@@ -47,9 +47,9 @@ final class Imports
      *
      * @return Result<mixed> list of `ImportJob`.
      */
-    public function list(?int $limit = null): Result
+    public function list(?int $limit = null, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', '/imports', query: ['limit' => $limit]);
+        return $this->http->request('GET', '/imports', query: ['limit' => $limit], workspaceId: $workspaceId);
     }
 
     /**
@@ -57,9 +57,9 @@ final class Imports
      *
      * @return Result<mixed> `ImportJob`.
      */
-    public function get(string $id): Result
+    public function get(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', self::path($id));
+        return $this->http->request('GET', self::path($id), workspaceId: $workspaceId);
     }
 
     /**
@@ -67,12 +67,13 @@ final class Imports
      *
      * @return Result<mixed> `ImportJob`.
      */
-    public function emit(string $id, ?bool $sendEmail = null): Result
+    public function emit(string $id, ?bool $sendEmail = null, ?string $workspaceId = null): Result
     {
         return $this->http->request(
             'POST',
             self::path($id) . '/emit',
             json: $sendEmail !== null ? ['sendEmail' => $sendEmail] : null,
+            workspaceId: $workspaceId,
         );
     }
 
@@ -84,9 +85,9 @@ final class Imports
      *
      * @return Result<mixed> array{data: list<mixed>, pagination: array<string, mixed>}
      */
-    public function listRows(string $id, array $params = []): Result
+    public function listRows(string $id, array $params = [], ?string $workspaceId = null): Result
     {
-        return $this->http->list(self::path($id) . '/rows', $params, self::plain());
+        return $this->http->list(self::path($id) . '/rows', $params, self::plain(), workspaceId: $workspaceId);
     }
 
     /**
@@ -98,9 +99,9 @@ final class Imports
      *
      * @return \Generator<int, mixed>
      */
-    public function iterateRows(string $id, array $params = []): \Generator
+    public function iterateRows(string $id, array $params = [], ?string $workspaceId = null): \Generator
     {
-        return $this->http->iterate(self::path($id) . '/rows', $params, self::plain());
+        return $this->http->iterate(self::path($id) . '/rows', $params, self::plain(), workspaceId: $workspaceId);
     }
 
     /**
@@ -110,12 +111,13 @@ final class Imports
      *
      * @return Result<mixed> `ImportRow`.
      */
-    public function updateRow(string $id, int $line, array $item): Result
+    public function updateRow(string $id, int $line, array $item, ?string $workspaceId = null): Result
     {
         return $this->http->request(
             'PATCH',
             self::path($id) . '/rows/' . $line,
             json: ['item' => $item],
+            workspaceId: $workspaceId,
         );
     }
 
@@ -124,9 +126,9 @@ final class Imports
      *
      * @return Result<mixed>
      */
-    public function discard(string $id): Result
+    public function discard(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->request('DELETE', self::path($id));
+        return $this->http->request('DELETE', self::path($id), workspaceId: $workspaceId);
     }
 
     /**
@@ -134,9 +136,9 @@ final class Imports
      *
      * @return Result<mixed>
      */
-    public function downloadTemplate(): Result
+    public function downloadTemplate(?string $workspaceId = null): Result
     {
-        return $this->http->requestRaw('GET', '/imports/template');
+        return $this->http->requestRaw('GET', '/imports/template', workspaceId: $workspaceId);
     }
 
     /**
@@ -144,9 +146,9 @@ final class Imports
      *
      * @return Result<mixed>
      */
-    public function downloadErrors(string $id): Result
+    public function downloadErrors(string $id, ?string $workspaceId = null): Result
     {
-        return $this->http->requestRaw('GET', self::path($id) . '/errors.csv');
+        return $this->http->requestRaw('GET', self::path($id) . '/errors.csv', workspaceId: $workspaceId);
     }
 
     private static function path(string $id): string

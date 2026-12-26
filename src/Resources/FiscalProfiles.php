@@ -21,9 +21,9 @@ final class FiscalProfiles
      *
      * @return Result<mixed> list of `FiscalProfile`.
      */
-    public function list(string $companyId): Result
+    public function list(string $companyId, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', self::path($companyId));
+        return $this->http->request('GET', self::path($companyId), workspaceId: $workspaceId);
     }
 
     /**
@@ -35,9 +35,9 @@ final class FiscalProfiles
      *
      * @return Result<mixed> `FiscalProfile`.
      */
-    public function upsert(string $companyId, array $params): Result
+    public function upsert(string $companyId, array $params, ?string $workspaceId = null): Result
     {
-        return $this->http->request('PUT', self::path($companyId), json: $params);
+        return $this->http->request('PUT', self::path($companyId), json: $params, workspaceId: $workspaceId);
     }
 
     /**
@@ -45,9 +45,9 @@ final class FiscalProfiles
      *
      * @return Result<mixed> `FiscalProfile`.
      */
-    public function approve(string $companyId, string $profileId): Result
+    public function approve(string $companyId, string $profileId, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', self::path($companyId) . '/' . rawurlencode($profileId) . '/approve');
+        return $this->http->request('POST', self::path($companyId) . '/' . rawurlencode($profileId) . '/approve', workspaceId: $workspaceId);
     }
 
     private static function path(string $companyId): string

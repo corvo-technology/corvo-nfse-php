@@ -23,12 +23,13 @@ final class InvoicePackage
      *
      * @return Result<mixed> `PackageSummary`: companyName, companyTaxId, count, limit, month, total (`total` is a decimal string such as "1234.50").
      */
-    public function summary(string $companyId, string $month): Result
+    public function summary(string $companyId, string $month, ?string $workspaceId = null): Result
     {
         return $this->http->request(
             'GET',
             '/companies/' . rawurlencode($companyId) . '/invoice-package/summary',
             query: ['month' => $month],
+            workspaceId: $workspaceId,
         );
     }
 
@@ -41,12 +42,13 @@ final class InvoicePackage
      *
      * @return Result<mixed>
      */
-    public function download(string $companyId, string $month, ?string $include = null): Result
+    public function download(string $companyId, string $month, ?string $include = null, ?string $workspaceId = null): Result
     {
         return $this->http->requestRaw(
             'GET',
             '/companies/' . rawurlencode($companyId) . '/invoice-package',
             ['month' => $month, 'include' => $include],
+            workspaceId: $workspaceId,
         );
     }
 }

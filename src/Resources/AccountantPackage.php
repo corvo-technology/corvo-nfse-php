@@ -21,9 +21,9 @@ final class AccountantPackage
      *
      * @return Result<mixed> `AccountantSettings`: `{email, lastSentMonth}`.
      */
-    public function get(string $companyId): Result
+    public function get(string $companyId, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', self::path($companyId));
+        return $this->http->request('GET', self::path($companyId), workspaceId: $workspaceId);
     }
 
     /**
@@ -32,9 +32,9 @@ final class AccountantPackage
      *
      * @return Result<mixed> `AccountantSettingsUpdate`.
      */
-    public function update(string $companyId, ?string $accountantEmail): Result
+    public function update(string $companyId, ?string $accountantEmail, ?string $workspaceId = null): Result
     {
-        return $this->http->request('PUT', self::path($companyId), json: ['accountantEmail' => $accountantEmail]);
+        return $this->http->request('PUT', self::path($companyId), json: ['accountantEmail' => $accountantEmail], workspaceId: $workspaceId);
     }
 
     /**
@@ -45,9 +45,9 @@ final class AccountantPackage
      * @return Result<mixed> `AccountantSendResult`: `{status}` (`sent`, `skipped-test`,
      *         `skipped-no-email`, `skipped-empty`, `skipped-too-large`, `skipped-already-sent`).
      */
-    public function send(string $companyId, string $month): Result
+    public function send(string $companyId, string $month, ?string $workspaceId = null): Result
     {
-        return $this->http->request('POST', self::path($companyId) . '/send', json: ['month' => $month]);
+        return $this->http->request('POST', self::path($companyId) . '/send', json: ['month' => $month], workspaceId: $workspaceId);
     }
 
     /**
@@ -55,9 +55,9 @@ final class AccountantPackage
      *
      * @return Result<mixed> list of `AccountantSend`.
      */
-    public function listSends(string $companyId): Result
+    public function listSends(string $companyId, ?string $workspaceId = null): Result
     {
-        return $this->http->request('GET', self::path($companyId) . '/sends');
+        return $this->http->request('GET', self::path($companyId) . '/sends', workspaceId: $workspaceId);
     }
 
     private static function path(string $companyId): string
