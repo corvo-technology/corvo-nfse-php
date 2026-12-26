@@ -44,6 +44,17 @@ final readonly class Company
         public ?string $deletedAt,
         /** @var list<string> */
         public array $setupGaps,
+        /** The certificate the company issues with (its own or an office one); null when it has none. */
+        public ?string $certificateId = null,
+        /** DPS series, `1` to `99999`. */
+        public ?string $dpsSeries = null,
+        /** Office mode: `unknown`, `ok` or `problem` (open string). */
+        public ?string $proxyStatus = null,
+        public ?string $proxyCheckedAt = null,
+        /** Readable text of the last refusal, while `proxyStatus` is `problem`. */
+        public ?string $proxyLastError = null,
+        /** Date the CNPJ opened (`YYYY-MM-DD`). */
+        public ?string $openingDate = null,
     ) {
     }
 
@@ -79,6 +90,12 @@ final readonly class Company
             self::wireStr($data, 'updatedAt') ?? '',
             self::wireStr($data, 'deletedAt'),
             array_values(array_map(static fn (mixed $item): string => (string) $item, self::wireArr($data, 'setupGaps'))),
+            self::wireStr($data, 'certificateId'),
+            self::wireStr($data, 'dpsSeries'),
+            self::wireStr($data, 'proxyStatus'),
+            self::wireStr($data, 'proxyCheckedAt'),
+            self::wireStr($data, 'proxyLastError'),
+            self::wireStr($data, 'openingDate'),
         );
     }
 }

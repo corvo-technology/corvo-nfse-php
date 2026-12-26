@@ -8,7 +8,7 @@
 - **Webhook signature check** in constant time.
 - Built on Guzzle 7, `phpstan` clean. Library only, no CLI.
 
-Full API reference: <https://corvo.tech/en/docs>. The machine-readable contract (OpenAPI 0.4.0, 111 operations) is at <https://corvo.tech/openapi.json>; a copy is kept in `spec/openapi.json` and a test checks that every operation has an SDK method. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+Full API reference: <https://corvo.tech/en/docs>. The machine-readable contract (OpenAPI 0.6.0, 123 operations) is at <https://corvo.tech/openapi.json>; a copy is kept in `spec/openapi.json` and a test checks that every operation has an SDK method. What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Install
 
@@ -285,6 +285,72 @@ $corvo->invoices->createInutilization(
 
 `invoices->list(['type' => 'nfe'])` (or `nfce`, `all`) lists them; `externalId` filters every type. Save products with `serviceFavorites->create($companyId, ['kind' => 'product', ...])` and list them with `serviceFavorites->list($companyId, 'product')`. NF-e can be scheduled like an NFS-e (`options.type`); `schedules->list(['type' => 'nfe'])` lists those schedules. The NFC-e prints on 80 mm by default: `invoices->pdf($id, 'a4')` asks for A4. Events are `nfe.document.*`, `nfce.document.*` and `*.inutilization.*` (see `Webhooks::WEBHOOK_EVENTS`).
 
+### Marketplace sales (NF-e intermediary)
+
+Save the platforms a company sells on, then send `intermediary` in the NF-e body. With an `intermediary` and no `indPres`, the API uses `indPres` 2 (internet); `indPres` 5 cannot be used with it.
+
+```php
+use CorvoNfse\Types\NfeIntermediary;
+
+$corvo->nfeMarketplaces->save($companyId, [
+    'name' => 'Loja Exemplo',
+    'cnpj' => '11.222.333/0001-81', // the CNPJ of the platform; the same one updates it (up to 30)
+    'storeId' => 'minha-loja',      // your store id there (idCadIntTran)
+]);
+$saved = $corvo->nfeMarketplaces->list($companyId);
+$corvo->nfeMarketplaces->remove($companyId, $saved->data[0]['id']);
+
+$body['intermediary'] = (new NfeIntermediary('11222333000181', 'minha-loja'))->toArray();
+$body['indPres'] = 2; // 1, 2, 3, 4, 5 or 9
+$corvo->invoices->create($body, idempotencyKey: 'pedido_43');
+```
+
+### Customer outside Brazil
+
+`customer.foreign` needs `service.foreignTrade`. Once the invoice is accepted the customer is saved; its `taxId` is null, so use its `id`:
+
+```php
+$abroad = $corvo->customers->search(['search' => 'acme']);
+$corvo->customers->get($abroad->data['data'][0]['id']); // also update() and remove()
+```
+
+### Office mode (accountant's office)
+
+The office issues for many companies with one certificate and the power of attorney each company grants. The mode is off by default and depends on the installation (`proxyModeAvailable`).
+
+```php
+$corvo->settings->update(['proxyMode' => true]); // defaultDpsSeries: '2' or null are also accepted
+
+$certificate = $corvo->certificates->uploadOffice(file_get_contents('/secrets/escritorio.pfx'), getenv('PFX_PASSWORD'));
+
+$batch = $corvo->companies->createBatch(
+    [['cnpj' => '11222333000181', 'regime' => 'Simples Nacional', 'aliquota' => '6.54']], // up to 100
+    certificateId: $certificate->data['id'],
+);
+foreach ($batch->data['results'] ?? [] as $row) {
+    if ($row['status'] === 'error') {
+        echo $row['cnpj'], ' ', $row['code'], PHP_EOL; // treat codes as open strings
+    }
+}
+
+$corvo->companies->list(proxyStatus: 'problem');   // power of attorney refused by the government
+$corvo->certificates->listOffice();                // also iterateOffice()
+$corvo->certificates->replaceOffice($certificate->data['id'], $newFile, $newPassword); // companies move to it
+$corvo->certificates->removeOffice($oldCertificateId);
+$corvo->companies->update($companyId, ['certificateId' => null]); // detach an office certificate
+```
+
+NF-e and NFC-e still need the certificate of the company itself.
+
+### MEI yearly limit
+
+```php
+$limit = $corvo->meiLimit->get($companyId);                      // or get($companyId, 2026)
+$corvo->meiLimit->setManualRevenue($companyId, 2026, 12500.50);  // billed outside Corvo; 0 clears it
+```
+
+A note above the limit is still issued; the answer carries `warnings` (`MEI_LIMIT_EXCEEDED`, `MEI_LIMIT_TOLERANCE_EXCEEDED`).
+
 ### Download the PDF or XML
 
 The invoice must be `authorized` and have its documents ready.
@@ -338,8 +404,11 @@ Every method returns `CorvoNfse\Result`.
 
 | Resource | Methods |
 | --- | --- |
-| `companies` | `create`, `get`, `update`, `remove`, `list`, `iterate`, `getNfeSettings`, `updateNfeSettings` |
-| `certificates` | `upload`, `list`, `remove` |
+| `companies` | `create`, `createBatch`, `get`, `update`, `remove`, `list`, `iterate`, `getNfeSettings`, `updateNfeSettings` |
+| `certificates` | `upload`, `list`, `remove`, `listOffice`, `iterateOffice`, `uploadOffice`, `replaceOffice`, `removeOffice` |
+| `settings` | `get`, `update` |
+| `nfeMarketplaces` | `list`, `save`, `remove` |
+| `meiLimit` | `get`, `setManualRevenue` |
 | `fiscalProfiles` | `list`, `upsert`, `approve` |
 | `serviceTaxProfiles` | `list`, `create`, `update`, `remove`, `approve` |
 | `dpsSequence` | `get`, `set`, `check`, `confirm` |
@@ -364,7 +433,7 @@ Every method returns `CorvoNfse\Result`.
 
 Changing plans and the billing portal exist only in the dashboard, so they are not in the SDK.
 
-Readonly wire types live in `CorvoNfse\Types` (`Company`, `Invoice`, `Webhook`, `QuotaStatus`, ...). Resources return the raw decoded payload; call `Type::fromArray($result->data)` for the typed view (`Invoice`, `Nfe`, `NfeEvent`, `NfeSettings`, ...; `InvoiceDocument::fromArray()` picks `Invoice` or `Nfe` by `type`). `NfeItem`, `NfePayment`, `NfeRecipient` and `NfeAddress` build NF-e/NFC-e request parts with `toArray()`.
+Readonly wire types live in `CorvoNfse\Types` (`Company`, `Invoice`, `Webhook`, `QuotaStatus`, ...). Resources return the raw decoded payload; call `Type::fromArray($result->data)` for the typed view (`Invoice`, `Nfe`, `NfeEvent`, `NfeSettings`, ...; `InvoiceDocument::fromArray()` picks `Invoice` or `Nfe` by `type`). `NfeItem`, `NfePayment`, `NfeRecipient`, `NfeAddress` and `NfeIntermediary` build NF-e/NFC-e request parts with `toArray()`.
 
 ## Configuration
 
@@ -401,7 +470,7 @@ The live contract test runs only when `CORVO_API_KEY` and `CORVO_BASE_URL` point
 Packagist reads the git tags, so a release is a tag:
 
 1. Bump `CorvoNfse\Version::VERSION` and add the entry in `CHANGELOG.md`.
-2. `git tag v0.4.0 && git push origin v0.4.0`.
+2. `git tag v0.6.0 && git push origin v0.6.0`.
 3. The `Release` workflow checks that the tag matches `Version::VERSION`, runs PHPStan and the tests, and creates the GitHub release with generated notes (it uses the built-in `GITHUB_TOKEN`; no secret is needed).
 
 One-time setup for Packagist (the repository owner): submit the repository at <https://packagist.org/packages/submit> (package `corvo-technology/corvo-nfse`), then in the repository's Settings > Webhooks add the Packagist webhook (or install the Packagist GitHub app) so every push and tag updates the package by itself. `API_TOKEN` and the webhook secret live on Packagist and GitHub, not in the workflow.

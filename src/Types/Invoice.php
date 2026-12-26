@@ -79,6 +79,12 @@ final readonly class Invoice
         public ?string $substitutionDescription = null,
         /** `taker_rejected` or `blocked`, from the national portal; null otherwise. */
         public ?string $portalFlag = null,
+        /** @var array<mixed>|null `{id}` of the certificate that signed; null when none yet. */
+        public ?array $certificate = null,
+        /** @var array<mixed>|null `{type, label}`: who asked for the note. */
+        public ?array $authorizedBy = null,
+        /** @var array<mixed> list of `{code, message}`, only on the answer that issues a note above the MEI limit. */
+        public array $warnings = [],
     ) {
     }
 
@@ -133,6 +139,9 @@ final readonly class Invoice
             self::wireStr($data, 'substitutesInvoiceId'),
             self::wireStr($data, 'substitutionDescription'),
             self::wireStr($data, 'portalFlag'),
+            is_array($data['certificate'] ?? null) ? $data['certificate'] : null,
+            is_array($data['authorizedBy'] ?? null) ? $data['authorizedBy'] : null,
+            self::wireArr($data, 'warnings'),
         );
     }
 }

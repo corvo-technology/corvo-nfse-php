@@ -29,13 +29,23 @@ final class DpsSequence
     /**
      * PUT /v1/companies/{id}/dps-sequence — error `DPS_NUMBER_BELOW_CURRENT` when the number goes back.
      *
-     * @param int $lastNumber the last DPS number already used; the next note takes the following one.
+     * @param int|null $lastNumber the last DPS number already used; the next note takes the following one.
+     * @param string|null $series `1` to `99999`; it only changes before the first DPS number is reserved
+     *        (`ERROR_DPS_SERIES_LOCKED`, `ERROR_DPS_SERIES_INVALID`), and its numbering starts from scratch.
      *
      * @return Result<mixed> `DpsSequence`.
      */
-    public function set(string $companyId, int $lastNumber): Result
+    public function set(string $companyId, ?int $lastNumber = null, ?string $series = null): Result
     {
-        return $this->http->request('PUT', self::path($companyId), json: ['lastNumber' => $lastNumber]);
+        $body = [];
+        if ($lastNumber !== null) {
+            $body['lastNumber'] = $lastNumber;
+        }
+        if ($series !== null) {
+            $body['series'] = $series;
+        }
+
+        return $this->http->request('PUT', self::path($companyId), json: $body !== [] ? $body : null);
     }
 
     /**

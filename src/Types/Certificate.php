@@ -22,6 +22,8 @@ final readonly class Certificate
         public string $validUntil,
         public string $status,
         public string $createdAt,
+        /** `company` (own certificate) or `proxy` (office certificate, with an empty `companyId`). */
+        public ?string $purpose = null,
     ) {
     }
 
@@ -41,6 +43,7 @@ final readonly class Certificate
             self::wireStr($data, 'validUntil') ?? '',
             self::wireStr($data, 'status') ?? '',
             self::wireStr($data, 'createdAt') ?? '',
+            self::wireStr($data, 'purpose'),
         );
     }
 }
