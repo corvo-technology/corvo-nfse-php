@@ -30,7 +30,7 @@ final class FiscalProfiles
      * PUT /v1/companies/{id}/fiscal-profile — create a validity period (idempotent for an identical state).
      *
      * @param array<string, mixed> $params `UpsertFiscalProfile`: `taxRegime` (required), `validFrom`,
-     *        `simpleNational`, `simplesApuracao`, `specialTaxRegime`, `ibsCbsRegularOption`,
+     *        `simpleNational`, `simplesApuracao` (`SN` or `ISS_MUNICIPAL`), `specialTaxRegime`, `ibsCbsRegularOption`,
      *        `ibsCbsRegularFrom`, `confirm`.
      *
      * @return Result<mixed> `FiscalProfile`.

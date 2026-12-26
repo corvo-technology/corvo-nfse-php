@@ -20,7 +20,7 @@ final class Customers
      * GET /v1/customers — `{data, pagination}`. Here `nextCursor` is the offset of the next
      * page: pass it back untouched as `cursor`.
      *
-     * @param array{search?: string, limit?: int, cursor?: string} $params `search` matches name or tax id.
+     * @param array{search?: string, limit?: int, cursor?: string} $params `search` matches name, tax id, part of the email or the start of the NIF.
      *
      * @return Result<mixed> array{data: list<mixed>, pagination: array<string, mixed>}
      */
@@ -44,7 +44,8 @@ final class Customers
     }
 
     /**
-     * GET /v1/customers/{taxId} — CPF or CNPJ, digits.
+     * GET /v1/customers/{taxId} — CPF, CNPJ (numeric or alphanumeric) or, for a customer abroad, its `id`.
+     * {@see update()} and {@see remove()} take the same values.
      *
      * @return Result<mixed> `SavedCustomer`.
      */

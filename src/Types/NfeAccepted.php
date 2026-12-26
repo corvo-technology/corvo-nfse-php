@@ -18,6 +18,8 @@ final readonly class NfeAccepted
         public string $status,
         /** True when the same `Idempotency-Key` and body had already created it: nothing new was written. */
         public bool $replayed = false,
+        /** @var array<mixed> list of `{code, message}`, when the note passes the yearly MEI limit. */
+        public array $warnings = [],
     ) {
     }
 
@@ -31,6 +33,7 @@ final readonly class NfeAccepted
             self::wireStr($data, 'id') ?? '',
             self::wireStr($data, 'status') ?? '',
             self::wireBool($data, 'replayed') ?? false,
+            self::wireArr($data, 'warnings'),
         );
     }
 }

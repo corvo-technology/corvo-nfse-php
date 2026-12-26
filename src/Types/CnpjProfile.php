@@ -21,6 +21,8 @@ final readonly class CnpjProfile
         public ?bool $simples,
         public string $situation,
         public string $tradeName,
+        /** Date the CNPJ opened (`YYYY-MM-DD`), when the registry says. */
+        public ?string $openingDate = null,
     ) {
     }
 
@@ -38,6 +40,7 @@ final readonly class CnpjProfile
             self::wireBool($data, 'simples'),
             self::wireStr($data, 'situation') ?? '',
             self::wireStr($data, 'tradeName') ?? '',
+            self::wireStr($data, 'openingDate'),
         );
     }
 }

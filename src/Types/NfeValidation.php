@@ -17,6 +17,8 @@ final readonly class NfeValidation
         public string $accessKeyPreview,
         /** The preview XML, only with `includeXml`. */
         public ?string $xml = null,
+        /** @var array<mixed> list of `{code, message}`, when the note would pass the yearly MEI limit. */
+        public array $warnings = [],
     ) {
     }
 
@@ -29,6 +31,7 @@ final readonly class NfeValidation
             self::wireBool($data, 'valid') ?? false,
             self::wireStr($data, 'accessKeyPreview') ?? '',
             self::wireStr($data, 'xml'),
+            self::wireArr($data, 'warnings'),
         );
     }
 }

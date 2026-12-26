@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.6.0
+
+Follows the public API contract 0.6.0 ([openapi.json](https://corvo.tech/openapi.json), 123 operations), which includes 0.5.0 and the additions not yet versioned. There is no 0.5.0 of the SDK. No method was removed or renamed, and new parameters are optional and last.
+
+### Added
+
+- Office mode: `settings->get/update`, `certificates->listOffice/iterateOffice/uploadOffice/replaceOffice/removeOffice` and `companies->createBatch` (up to 100 CNPJs).
+- NF-e marketplaces: `nfeMarketplaces->list/save/remove`, and `indPres` and `intermediary` in the NF-e body (`Types\NfeIntermediary`).
+- MEI yearly limit: `meiLimit->get/setManualRevenue`.
+- Types: `Settings`, `ProxyCertificate`, `NfeMarketplace`, `MeiLimit`, `CompanyBatchResult`, `NfeIntermediary`.
+- Fields: `Company` (`certificateId`, `dpsSeries`, `proxyStatus`, `proxyCheckedAt`, `proxyLastError`, `openingDate`), `Certificate` (`purpose`), `SavedCustomer` (`id`, `foreign`, `address`, `indIeDest`, `stateRegistration`), `Invoice` (`certificate`, `authorizedBy`, `warnings`), `NfeAccepted` and `NfeValidation` (`warnings`), `CnpjProfile` (`openingDate`).
+
+### Changed (compatible)
+
+- `companies->list()` takes `proxyStatus`; `companies->iterate()` accepts it too.
+- `dpsSequence->set($companyId, $lastNumber, $series)` takes the series, and `lastNumber` is now optional.
+- Passed through in the request arrays: `certificateId`, `openingDate` and `dpsSeries` (companies), `service.foreignTrade` and the new customer address fields (invoices), `pisCofinsCst` and `approximateTaxRates` (service tax profiles), `simplesApuracao: 'ISS_MUNICIPAL'` (fiscal profiles).
+- Answers returned as is gain fields: `invoices->list(['type' => 'all'])` (`customerName`, `description`, `itemCount`, `scheduledFor`, `portalFlag`, `errorCode`, `errorMessage`) and `integrationOperations->get()` (`remembersCustomer`).
+- The alphanumeric CNPJ is accepted wherever a CNPJ is; `customers->get/update/remove` also take the `id` of a customer abroad.
+
+### Note
+
+- `Certificate::$companyId` is an empty string for an office certificate, and `SavedCustomer::$taxId` for a customer abroad (the API sends null; the PHP types did not change).
+
 ## 0.4.0
 
 Follows the public API contract 0.4.0 ([openapi.json](https://corvo.tech/openapi.json), 111 operations): the NF-e (model 55) and the NFC-e (model 65) join the NFS-e on `/v1/invoices`. The vendored `spec/openapi.json` is the new contract and the coverage test now checks 111 operations. Nothing breaks: every method of 0.3.0 keeps its signature, and the new parameters are optional and last.

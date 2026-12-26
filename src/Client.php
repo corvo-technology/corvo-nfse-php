@@ -21,10 +21,13 @@ use CorvoNfse\Resources\IntegrationOperations;
 use CorvoNfse\Resources\Integrations;
 use CorvoNfse\Resources\InvoicePackage;
 use CorvoNfse\Resources\Invoices;
+use CorvoNfse\Resources\MeiLimit;
+use CorvoNfse\Resources\NfeMarketplaces;
 use CorvoNfse\Resources\Plans;
 use CorvoNfse\Resources\Schedules;
 use CorvoNfse\Resources\ServiceFavorites;
 use CorvoNfse\Resources\ServiceTaxProfiles;
+use CorvoNfse\Resources\Settings;
 use CorvoNfse\Resources\Webhooks;
 use GuzzleHttp\ClientInterface;
 use InvalidArgumentException;
@@ -62,10 +65,13 @@ final class Client
     public readonly Integrations $integrations;
     public readonly InvoicePackage $invoicePackage;
     public readonly Invoices $invoices;
+    public readonly MeiLimit $meiLimit;
+    public readonly NfeMarketplaces $nfeMarketplaces;
     public readonly Plans $plans;
     public readonly Schedules $schedules;
     public readonly ServiceFavorites $serviceFavorites;
     public readonly ServiceTaxProfiles $serviceTaxProfiles;
+    public readonly Settings $settings;
     public readonly Webhooks $webhooks;
 
     /**
@@ -124,10 +130,13 @@ final class Client
         $this->integrations = new Integrations($this->transport);
         $this->invoicePackage = new InvoicePackage($this->transport);
         $this->invoices = new Invoices($this->transport);
+        $this->meiLimit = new MeiLimit($this->transport);
+        $this->nfeMarketplaces = new NfeMarketplaces($this->transport);
         $this->plans = new Plans($this->transport);
         $this->schedules = new Schedules($this->transport);
         $this->serviceFavorites = new ServiceFavorites($this->transport);
         $this->serviceTaxProfiles = new ServiceTaxProfiles($this->transport);
+        $this->settings = new Settings($this->transport);
         $this->webhooks = new Webhooks($this->transport);
     }
 

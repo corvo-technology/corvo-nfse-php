@@ -19,7 +19,8 @@ final class Companies
     /**
      * POST /v1/companies
      *
-     * @param array<string, mixed> $params `CompanyCreateParams` (wire camelCase).
+     * @param array<string, mixed> $params `CompanyCreateParams` (wire camelCase). Optional `openingDate`
+     *        (`YYYY-MM-DD`, sizes the MEI limit of the first year) and `dpsSeries` (1 to 99999).
      *
      * @return Result<mixed>
      */
@@ -31,17 +32,23 @@ final class Companies
     /**
      * GET /v1/companies
      *
+     * @param string|null $proxyStatus office mode: `ok`, `problem` or `unknown`.
+     *
      * @return Result<mixed> array{data: list<mixed>, pagination: array<string, mixed>}
      */
-    public function list(?int $limit = null, ?string $cursor = null): Result
+    public function list(?int $limit = null, ?string $cursor = null, ?string $proxyStatus = null): Result
     {
-        return $this->http->list('/companies', ['limit' => $limit, 'cursor' => $cursor], self::plain());
+        return $this->http->list(
+            '/companies',
+            ['limit' => $limit, 'cursor' => $cursor, 'proxyStatus' => $proxyStatus],
+            self::plain(),
+        );
     }
 
     /**
      * Walk every page of GET /v1/companies.
      *
-     * @param array{limit?: int, cursor?: string} $params
+     * @param array{limit?: int, cursor?: string, proxyStatus?: string} $params
      *
      * @throws \CorvoNfse\CorvoApiError on a page failure.
      *
@@ -50,6 +57,27 @@ final class Companies
     public function iterate(array $params = []): \Generator
     {
         return $this->http->iterate('/companies', $params, self::plain());
+    }
+
+    /**
+     * POST /v1/companies/batch — office mode: register up to 100 companies from their CNPJ, one answer per row.
+     * Errors `ERROR_PROXY_MODE_DISABLED` and `ERROR_BATCH_TOO_LARGE`.
+     *
+     * @param list<array{cnpj: string, regime?: string, aliquota?: string}> $items `regime` comes from the CNPJ
+     *        registry when omitted; `aliquota` (effective DAS rate, %) is required for Simples Nacional.
+     * @param string|null $certificateId office certificate every company of the call will issue with.
+     *
+     * @return Result<mixed> `CompanyBatchResult`: `{results, created, exists, errors}`; each result is
+     *         `{cnpj, status: created|exists|error, companyId?, code?, message?}`.
+     */
+    public function createBatch(array $items, ?string $certificateId = null): Result
+    {
+        $body = ['items' => array_values($items)];
+        if ($certificateId !== null) {
+            $body['certificateId'] = $certificateId;
+        }
+
+        return $this->http->request('POST', '/companies/batch', json: $body);
     }
 
     /**
@@ -65,7 +93,9 @@ final class Companies
     /**
      * PATCH /v1/companies/{id}
      *
-     * @param array<string, mixed> $params `CompanyUpdateParams` (wire camelCase).
+     * @param array<string, mixed> $params `CompanyUpdateParams` (wire camelCase). `certificateId` picks the
+     *        certificate the company issues with (also needs the permission to view certificates); `null`
+     *        detaches an office certificate. `openingDate` is `YYYY-MM-DD`, `null` removes it.
      *
      * @return Result<mixed>
      */
@@ -84,7 +114,6 @@ final class Companies
         return $this->http->request('DELETE', '/companies/' . rawurlencode($id));
     }
 
-    /** @return \Closure(mixed): mixed */
     /**
      * GET /v1/companies/{id}/nfe-settings — what the company needs to issue NF-e and NFC-e, and what it still lacks.
      *
@@ -125,6 +154,7 @@ final class Companies
         return $this->http->request('PUT', '/companies/' . rawurlencode($id) . '/nfe-settings', json: $params);
     }
 
+    /** @return \Closure(mixed): mixed */
     private static function plain(): \Closure
     {
         return static fn (mixed $item): mixed => $item;

@@ -32,6 +32,7 @@ final class ServiceTaxProfiles
      * POST /v1/companies/{id}/service-tax-profiles
      *
      * @param array<string, mixed> $params `CreateServiceTaxProfile` (`name`, `serviceCode`, `effectiveFrom` required).
+     *        Optional `pisCofinsCst` and `approximateTaxRates` (`{federal, state?, municipal}`, percent strings).
      *
      * @return Result<mixed> `ServiceTaxProfile`.
      */

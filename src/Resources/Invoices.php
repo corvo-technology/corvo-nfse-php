@@ -31,7 +31,11 @@ final class Invoices
      *        `service.description` are optional; `options.type` is `IMMEDIATE` (default), `SCHEDULE`
      *        or `RECURRING` (then `options.recurrence: {frequency: WEEKLY|BIWEEKLY|MONTHLY, endsOn?}`
      *        is required). `purchaseOrder` (up to 60 characters) and `notes` (up to 2000) are optional;
-     *        `customer.foreign` describes a customer outside Brazil.
+     *        `customer.foreign` describes a customer outside Brazil, and then `service.foreignTrade`
+     *        (`ForeignTrade`: `serviceMode`, `relationship`, `currency`, `amountInCurrency`, ...) is required.
+     *        `customer.address` takes `cityCode`, `district` and `number` (required when the ISS is withheld).
+     *        A NF-e sold through a marketplace takes `intermediary` ({@see \CorvoNfse\Types\NfeIntermediary})
+     *        and `indPres` (1, 2, 3, 4, 5 or 9; defaults to 2 with an intermediary, else 1).
      *        `discount` is the unconditional discount in BRL (0 up to `amount`); `deduction` is the
      *        ISS base deduction declared by the issuer (greater than 0 and less than `amount` minus
      *        `discount`; the invoice is still issued for the full `amount`).
@@ -122,7 +126,10 @@ final class Invoices
      * GET /v1/invoices — cursor-paginated.
      *
      * `type` is `nfse` (default), `nfe`, `nfce` or `all`; `origin` is `dashboard`, `api`, `integration`,
-     * `schedule` or `import`. `externalId` filters every type.
+     * `schedule` or `import`. `externalId` filters every type. With `type` `all`, `origin` takes
+     * `integration`, `schedule` or `import` (`dashboard` and `api` are NFS-e only), and each item also
+     * has `customerName`, `description`, `itemCount`, `scheduledFor`, `portalFlag`, `errorCode` and
+     * `errorMessage`. `customerTaxId` also takes an alphanumeric CNPJ.
      *
      * @param array{
      *     type?: string,
